@@ -399,65 +399,90 @@ export function buildPlantGeometry(plant, time = 0) {
 }
 
 // =============================================================================
-// PS1 3D SOFTWARE RASTERIZER (Vertex Snapping + 15-bit Bayer Dither)
+// PS1 3D SOFTWARE RASTERIZER (Unified Single-Canvas Viewport + Full-Frame Dither)
 // =============================================================================
 export class PS1Renderer {
-    constructor(canvas, enableDither = true) {
+    constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d', { willReadFrequently: true });
-        this.enableDither = enableDither;
         this.lightDir = vNorm([0.55, 0.78, 0.45]);
     }
 
-    render(plant, rotAngleY, tiltX, time, options = {}) {
+    renderInViewport(plant, rotAngleY, tiltX, time, vx, vy, vw, vh, options = {}) {
         const ctx = this.ctx;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
         const isThumb = !!options.isThumb;
+        const isShop = !!options.isShop;
 
-        // 1. Cozy PS1 Sunlit Greenhouse Backdrop
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(vx, vy, vw, vh);
+        ctx.clip();
+
+        // 1. Cozy PS1 Sunlit Greenhouse / Storefront Backdrop
         if (isThumb) {
-            const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, '#2a332b');
-            bg.addColorStop(1, '#1d1b18');
+            const bg = ctx.createLinearGradient(vx, vy, vx, vy + vh);
+            bg.addColorStop(0, '#2c362c');
+            bg.addColorStop(1, '#1c1814');
             ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, W, H);
+            ctx.fillRect(vx, vy, vw, vh);
         } else {
-            // Warm sunlit window + wooden sill
-            const sky = ctx.createLinearGradient(0, 0, 0, H * 0.72);
-            const isCosmic = plant.gen >= 8;
-            sky.addColorStop(0, isCosmic ? '#22183b' : '#5f7d6e');
-            sky.addColorStop(0.55, isCosmic ? '#3b2454' : '#9ab596');
-            sky.addColorStop(1, isCosmic ? '#523461' : '#d6cfa8');
+            const isCosmic = plant.gen >= 8 || plant.dna.chromaticShift > 0.35;
+            const sky = ctx.createLinearGradient(vx, vy, vx, vy + vh * 0.72);
+            if (isShop) {
+                // Warm lantern-lit PS1 apothecary shop interior
+                sky.addColorStop(0, '#3a2b22');
+                sky.addColorStop(0.6, '#573d2c');
+                sky.addColorStop(1, '#78553a');
+            } else {
+                sky.addColorStop(0, isCosmic ? '#22183b' : '#577365');
+                sky.addColorStop(0.55, isCosmic ? '#3b2454' : '#8ea88a');
+                sky.addColorStop(1, isCosmic ? '#523461' : '#cfc69e');
+            }
             ctx.fillStyle = sky;
-            ctx.fillRect(0, 0, W, H);
+            ctx.fillRect(vx, vy, vw, vh);
 
-            // Subtle greenhouse window mullions
-            ctx.fillStyle = isCosmic ? 'rgba(20,14,35,0.45)' : 'rgba(62,48,36,0.28)';
-            ctx.fillRect(Math.floor(W * 0.5) - 3, 0, 6, Math.floor(H * 0.70));
-            ctx.fillRect(0, Math.floor(H * 0.34), W, 5);
+            if (isShop) {
+                // Apothecary wooden shelves in background
+                ctx.fillStyle = '#291c14';
+                ctx.fillRect(vx, vy + Math.floor(vh * 0.25), vw, 4);
+                ctx.fillRect(vx, vy + Math.floor(vh * 0.48), vw, 4);
+                // Little glowing serum bottles on back shelf
+                const bottleCols = ['#78d4a2', '#6ec4e8', '#ff94b2', '#c98aff', '#ffd66b'];
+                for (let i = 0; i < 5; i++) {
+                    const bx = vx + 26 + i * 62;
+                    ctx.fillStyle = bottleCols[i];
+                    ctx.fillRect(bx, vy + Math.floor(vh * 0.25) - 10, 6, 10);
+                    ctx.fillStyle = '#efe7d6';
+                    ctx.fillRect(bx + 2, vy + Math.floor(vh * 0.25) - 12, 2, 2);
+                }
+            } else {
+                // Greenhouse window mullions
+                ctx.fillStyle = isCosmic ? 'rgba(18,12,32,0.45)' : 'rgba(56,42,30,0.28)';
+                ctx.fillRect(vx + Math.floor(vw * 0.5) - 3, vy, 6, Math.floor(vh * 0.70));
+                ctx.fillRect(vx, vy + Math.floor(vh * 0.36), vw, 5);
+            }
 
-            // Cozy warm wooden tabletop
-            const wood = ctx.createLinearGradient(0, H * 0.68, 0, H);
+            // Wooden Sill / Shop Counter
+            const wood = ctx.createLinearGradient(vx, vy + vh * 0.68, vx, vy + vh);
             wood.addColorStop(0, '#785032');
-            wood.addColorStop(0.18, '#5e3c24');
-            wood.addColorStop(1, '#362113');
+            wood.addColorStop(0.2, '#5c3b23');
+            wood.addColorStop(1, '#331f12');
             ctx.fillStyle = wood;
-            ctx.fillRect(0, Math.floor(H * 0.68), W, H);
+            ctx.fillRect(vx, vy + Math.floor(vh * 0.68), vw, Math.ceil(vh * 0.34));
 
-            // Soft pot shadow on table
-            ctx.fillStyle = 'rgba(20, 12, 8, 0.38)';
+            // Soft pot shadow
+            ctx.fillStyle = 'rgba(18, 10, 6, 0.40)';
             ctx.beginPath();
-            ctx.ellipse(W / 2, H * 0.77, W * 0.16, H * 0.045, 0, 0, Math.PI * 2);
+            ctx.ellipse(vx + vw * 0.5, vy + vh * 0.78, vw * 0.16, vh * 0.05, 0, 0, Math.PI * 2);
             ctx.fill();
         }
 
         // 2. Build & Project 3D Triangles with PS1 Integer Vertex Snapping
         const tris = buildPlantGeometry(plant, time);
-        const camDist = isThumb ? 4.8 : 4.6;
-        const fov = isThumb ? (W * 1.15) : (H * 1.28);
-        const cx = W * 0.5;
-        const cy = isThumb ? H * 0.62 : H * 0.60;
+        const camDist = isThumb ? 4.9 : 4.65;
+        const fov = isThumb ? (vw * 1.12) : (vh * 1.24);
+        const cx = vx + vw * 0.5;
+        const cy = vy + (isThumb ? vh * 0.63 : vh * 0.61);
 
         const projected = [];
         for (let i = 0; i < tris.length; i++) {
@@ -472,21 +497,19 @@ export class PS1Renderer {
             const p2 = transform(tr.v2);
             if (p0[2] <= 0.3 || p1[2] <= 0.3 || p2[2] <= 0.3) continue;
 
-            // Face normal for flat PS1 shading
             const e1 = vSub(p1, p0);
             const e2 = vSub(p2, p0);
             const n = vNorm(vCross(e1, e2));
             const ndl = Math.abs(vDot(n, this.lightDir));
             const shade = Math.min(1.18, 0.42 + ndl * 0.65 + tr.emissive * 0.55);
 
-            // PS1 Authentic Integer Vertex Snapping!
-            const snap = isThumb ? 1 : 1;
-            const s0x = Math.round((cx + (p0[0] / p0[2]) * fov) / snap) * snap;
-            const s0y = Math.round((cy - (p0[1] / p0[2]) * fov) / snap) * snap;
-            const s1x = Math.round((cx + (p1[0] / p1[2]) * fov) / snap) * snap;
-            const s1y = Math.round((cy - (p1[1] / p1[2]) * fov) / snap) * snap;
-            const s2x = Math.round((cx + (p2[0] / p2[2]) * fov) / snap) * snap;
-            const s2y = Math.round((cy - (p2[1] / p2[2]) * fov) / snap) * snap;
+            // PS1 Integer Vertex Snapping
+            const s0x = Math.round(cx + (p0[0] / p0[2]) * fov);
+            const s0y = Math.round(cy - (p0[1] / p0[2]) * fov);
+            const s1x = Math.round(cx + (p1[0] / p1[2]) * fov);
+            const s1y = Math.round(cy - (p1[1] / p1[2]) * fov);
+            const s2x = Math.round(cx + (p2[0] / p2[2]) * fov);
+            const s2y = Math.round(cy - (p2[1] / p2[2]) * fov);
 
             const depth = (p0[2] + p1[2] + p2[2]) / 3;
             const r = Math.min(255, Math.round(tr.col[0] * shade));
@@ -496,9 +519,7 @@ export class PS1Renderer {
             projected.push({ s0x, s0y, s1x, s1y, s2x, s2y, depth, fill: `rgb(${r},${g},${b})` });
         }
 
-        // Painter's algorithm (back to front)
         projected.sort((a, b) => b.depth - a.depth);
-
         for (let i = 0; i < projected.length; i++) {
             const p = projected[i];
             ctx.fillStyle = p.fill;
@@ -510,22 +531,25 @@ export class PS1Renderer {
             ctx.fill();
         }
 
-        // 3. PS1 15-bit Color Quantization + 4x4 Bayer Ordered Dithering!
-        if (this.enableDither && !isThumb) {
-            const img = ctx.getImageData(0, 0, W, H);
-            const d = img.data;
-            for (let y = 0; y < H; y++) {
-                const row = BAYER4[y & 3];
-                for (let x = 0; x < W; x++) {
-                    const idx = (y * W + x) * 4;
-                    const bias = (row[x & 3] - 7.5) * 1.4;
-                    // Quantize to 5-bit per channel (steps of 8, authentic PS1 15-bit color)
-                    d[idx]     = Math.max(0, Math.min(255, ((d[idx]     + bias) & 0xF8)));
-                    d[idx + 1] = Math.max(0, Math.min(255, ((d[idx + 1] + bias) & 0xF8)));
-                    d[idx + 2] = Math.max(0, Math.min(255, ((d[idx + 2] + bias) & 0xF8)));
-                }
-            }
-            ctx.putImageData(img, 0, 0);
+        ctx.restore();
+    }
+}
+
+// Unified Full-Screen PS1 15-Bit Color Quantization + 4x4 Bayer Dithering + Subtle Scanlines
+export function applyPS1PostProcess(ctx, W, H, enableDither = true) {
+    if (!enableDither) return;
+    const img = ctx.getImageData(0, 0, W, H);
+    const d = img.data;
+    for (let y = 0; y < H; y++) {
+        const row = BAYER4[y & 3];
+        const scan = (y & 1) === 1 ? 0.91 : 1.0;
+        for (let x = 0; x < W; x++) {
+            const idx = (y * W + x) * 4;
+            const bias = (row[x & 3] - 7.5) * 1.25;
+            d[idx]     = Math.max(0, Math.min(255, (((d[idx]     + bias) & 0xF8) * scan) | 0));
+            d[idx + 1] = Math.max(0, Math.min(255, (((d[idx + 1] + bias) & 0xF8) * scan) | 0));
+            d[idx + 2] = Math.max(0, Math.min(255, (((d[idx + 2] + bias) & 0xF8) * scan) | 0));
         }
     }
+    ctx.putImageData(img, 0, 0);
 }

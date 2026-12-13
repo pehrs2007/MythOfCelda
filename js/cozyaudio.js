@@ -61,6 +61,15 @@ export class CozyAudio {
         this.playTone(493.88, 0.14, 'sine', 0.07, 0.04);
     }
 
+    playCoin() {
+        this.playTone(987.77, 0.09, 'square', 0.07);
+        this.playTone(1318.51, 0.22, 'square', 0.07, 0.06);
+    }
+
+    playSerum() {
+        [523, 659, 880, 1174].forEach((f, i) => this.playTone(f, 0.22, 'triangle', 0.09, i * 0.05));
+    }
+
     startAmbient() {
         // Soft, slow PS1-style cozy Rhodes/kalimba chord progressions (Fmaj7 -> Em7 -> Dm7 -> Cmaj7)
         const chords = [

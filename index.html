@@ -3,105 +3,13 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#24201c" />
+    <meta name="theme-color" content="#14100d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Pottery & Pollen — PS1 Cozy Plant Breeder</title>
+    <title>Pottery &amp; Pollen (PS1)</title>
     <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-    <div id="app">
-        <!-- Cozy PS1 Top Bar -->
-        <header class="topbar">
-            <div class="title-block">
-                <span class="title-main">POTTERY &amp; POLLEN</span>
-                <span class="title-sub" id="stat-summary">Max Gen 0 • 3 Potted</span>
-            </div>
-            <div class="topbar-btns">
-                <button id="btn-crt" class="icon-btn active" title="Toggle PS1 Dither & Scanlines">CRT</button>
-                <button id="btn-mute" class="icon-btn" title="Toggle Cozy Audio">🔊</button>
-            </div>
-        </header>
-
-        <!-- Main PS1 3D Viewport (320x240 upscaled pixelated) -->
-        <section class="stage-wrap" id="stage-wrap">
-            <canvas id="ps1-canvas" width="320" height="240"></canvas>
-            <div id="scanlines" class="scanlines"></div>
-
-            <!-- Selected Plant Overlay Info -->
-            <div class="plant-hud">
-                <div class="plant-hud-left">
-                    <div id="plant-name" class="plant-name">Common Basil</div>
-                    <div id="plant-latin" class="plant-latin">Flora herbacea</div>
-                </div>
-                <div class="plant-hud-right">
-                    <span id="plant-gen-badge" class="badge">GEN 0</span>
-                    <span id="plant-tier-badge" class="badge tier-badge">Mundane</span>
-                </div>
-            </div>
-
-            <div class="drag-hint" id="drag-hint">↔ Drag to spin pot</div>
-            <div id="toast" class="toast hidden"></div>
-        </section>
-
-        <!-- Cozy Action Strip for Selected Plant -->
-        <section class="action-strip">
-            <button id="btn-water" class="cozy-btn water">💧 Water</button>
-            <button id="btn-set-a" class="cozy-btn parent-a">🌱 Parent A</button>
-            <button id="btn-set-b" class="cozy-btn parent-b">🌺 Parent B</button>
-            <button id="btn-dna" class="cozy-btn">🧬 DNA</button>
-            <button id="btn-compost" class="cozy-btn danger" title="Compost Plant">🗑️</button>
-        </section>
-
-        <!-- Crossing Table -->
-        <section class="cross-bar">
-            <div class="parent-slot" id="slot-a">
-                <span class="slot-tag a">A</span>
-                <span id="slot-a-name" class="slot-name">Pick Parent A</span>
-            </div>
-            <span class="cross-x">×</span>
-            <div class="parent-slot" id="slot-b">
-                <span class="slot-tag b">B</span>
-                <span id="slot-b-name" class="slot-name">Pick Parent B</span>
-            </div>
-            <button id="btn-cross" class="cross-go-btn" disabled>✨ CROSS</button>
-        </section>
-
-        <!-- Greenhouse Shelf (12 Pots) -->
-        <section class="shelf-section">
-            <div class="shelf-header">
-                <span>GREENHOUSE SHELF (<span id="shelf-count">3</span>/12)</span>
-                <label class="chaos-toggle" title="Increases mutation chance & weirdness!">
-                    <input type="checkbox" id="chk-chaos" />
-                    <span>🧪 Chaos Dew</span>
-                </label>
-            </div>
-            <div id="shelf-grid" class="shelf-grid"></div>
-        </section>
-    </div>
-
-    <!-- Seedling Picker Modal (Choose 1 of 3 Crossed Offspring!) -->
-    <div id="modal-seedlings" class="modal hidden">
-        <div class="modal-card">
-            <div class="modal-head">
-                <span id="seedling-title">✨ 3 New Seedlings Sprouted!</span>
-                <button class="close-btn" id="close-seedlings">✕</button>
-            </div>
-            <p class="modal-sub">Tap a seedling to pot it on your greenhouse shelf:</p>
-            <div id="seedling-choices" class="seedling-choices"></div>
-        </div>
-    </div>
-
-    <!-- 28-Parameter DNA Inspector Modal -->
-    <div id="modal-dna" class="modal hidden">
-        <div class="modal-card dna-card">
-            <div class="modal-head">
-                <span id="dna-title">🧬 Plant Genome</span>
-                <button class="close-btn" id="close-dna">✕</button>
-            </div>
-            <div id="dna-body" class="dna-body"></div>
-        </div>
-    </div>
-
+    <canvas id="screen" width="320" height="520"></canvas>
     <script type="module" src="js/app.js"></script>
 </body>
 </html>
