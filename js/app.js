@@ -16,18 +16,66 @@ const ROWS = 3;
 const MAX_SHELF = COLS * ROWS;
 
 const CUSTOMER_ORDERS = [
-    { who: 'CHEF BROM',    req: 'CARNIVORE (+65%)',      bonus: 0.65, match: (p) => !p.dead && p.dna.plantType === 'carnivore' },
-    { who: 'FORGETFUL ED', req: 'SUCCULENT (+55%)',      bonus: 0.55, match: (p) => !p.dead && (p.dna.plantType === 'succulent' || p.dna.droughtResist >= 0.72) },
-    { who: 'BEEKEEPER',    req: 'NECTAR PLANT (+60%)',   bonus: 0.60, match: (p) => !p.dead && p.dna.plantType === 'nectar' },
-    { who: 'CELLAR SAGE',  req: 'MYCELIUM (+65%)',       bonus: 0.65, match: (p) => !p.dead && (p.dna.plantType === 'mycelium' || p.dna.bloomType === 'mushroom') },
-    { who: 'WIND WITCH',   req: 'POLLINATOR (+65%)',     bonus: 0.65, match: (p) => !p.dead && p.dna.plantType === 'pollinator' },
-    { who: 'NIGHT APOTH.', req: 'GLOWING BLOOM (+60%)',  bonus: 0.60, match: (p) => !p.dead && (p.dna.bloomGlow > 0.25 || p.dna.bloomType === 'lantern') },
-    { who: 'THE WATCHER',  req: 'EYE MUTATION (+85%)',   bonus: 0.85, match: (p) => !p.dead && p.dna.bloomType === 'eye' },
-    { who: 'STARGAZER',    req: 'ASTRAL/ORBIT (+80%)',   bonus: 0.80, match: (p) => !p.dead && (p.dna.orbiter !== 'none' || p.dna.floatingGap > 0.04) },
-    { who: 'ROYAL POTTER', req: 'RARE POT (+65%)',       bonus: 0.65, match: (p) => !p.dead && ['chalice', 'hex_crystal', 'floating_stone'].includes(p.dna.potShape) },
-    { who: 'CURIO DEALER', req: 'GEN 2+ MATURE (+45%)',  bonus: 0.45, match: (p) => !p.dead && p.gen >= 2 && p.growth >= 0.99 },
-    { who: 'ODDITY LORD',  req: 'WEIRDNESS 50+ (+75%)',  bonus: 0.75, match: (p) => !p.dead && getWeirdnessScore(p.dna) >= 50 },
-    { who: 'MABEL',        req: 'ANY MATURE (+25%)',     bonus: 0.25, match: (p) => !p.dead && p.growth >= 0.99 }
+    {
+        who: 'CHEF BROM', req: 'CARNIVORE (+65%)', bonus: 0.65,
+        match: (p) => !p.dead && p.dna.plantType === 'carnivore',
+        npc: { hat: 'chef', robe: [236, 232, 224], trim: [195, 72, 66], beard: [120, 74, 44] }
+    },
+    {
+        who: 'FORGETFUL ED', req: 'SUCCULENT (+55%)', bonus: 0.55,
+        match: (p) => !p.dead && (p.dna.plantType === 'succulent' || p.dna.droughtResist >= 0.72),
+        npc: { hat: 'straw', robe: [122, 102, 76], trim: [90, 148, 92], glasses: true }
+    },
+    {
+        who: 'BEEKEEPER', req: 'NECTAR PLANT (+60%)', bonus: 0.60,
+        match: (p) => !p.dead && p.dna.plantType === 'nectar',
+        npc: { hat: 'straw', robe: [222, 184, 72], trim: [52, 42, 34] }
+    },
+    {
+        who: 'CELLAR SAGE', req: 'MYCELIUM (+65%)', bonus: 0.65,
+        match: (p) => !p.dead && (p.dna.plantType === 'mycelium' || p.dna.bloomType === 'mushroom'),
+        npc: { hat: 'mushroom', hatCol: [176, 86, 138], robe: [82, 62, 108], trim: [190, 152, 225], beard: [228, 224, 214] }
+    },
+    {
+        who: 'WIND WITCH', req: 'POLLINATOR (+65%)', bonus: 0.65,
+        match: (p) => !p.dead && p.dna.plantType === 'pollinator',
+        npc: { hat: 'witch', hatCol: [48, 84, 92], robe: [54, 104, 112], trim: [145, 224, 232] }
+    },
+    {
+        who: 'NIGHT APOTH.', req: 'GLOWING BLOOM (+60%)', bonus: 0.60,
+        match: (p) => !p.dead && (p.dna.bloomGlow > 0.25 || p.dna.bloomType === 'lantern'),
+        npc: { hat: 'hood', hatCol: [42, 48, 56], robe: [38, 44, 52], trim: [108, 212, 158], glowEyes: [120, 245, 168] }
+    },
+    {
+        who: 'THE WATCHER', req: 'EYE MUTATION (+85%)', bonus: 0.85,
+        match: (p) => !p.dead && p.dna.bloomType === 'eye',
+        npc: { hat: 'hood', hatCol: [124, 38, 54], robe: [94, 28, 44], trim: [242, 178, 92], glowEyes: [255, 210, 96] }
+    },
+    {
+        who: 'STARGAZER', req: 'ASTRAL/ORBIT (+80%)', bonus: 0.80,
+        match: (p) => !p.dead && (p.dna.orbiter !== 'none' || p.dna.floatingGap > 0.04),
+        npc: { hat: 'wizard', hatCol: [56, 46, 118], robe: [48, 40, 104], trim: [245, 208, 96], beard: [215, 220, 235] }
+    },
+    {
+        who: 'ROYAL POTTER', req: 'RARE POT (+65%)', bonus: 0.65,
+        match: (p) => !p.dead && ['chalice', 'hex_crystal', 'floating_stone'].includes(p.dna.potShape),
+        npc: { hat: 'crown', robe: [138, 42, 74], trim: [242, 204, 56] }
+    },
+    {
+        who: 'CURIO DEALER', req: 'GEN 2+ MATURE (+45%)', bonus: 0.45,
+        match: (p) => !p.dead && p.gen >= 2 && p.growth >= 0.99,
+        npc: { hat: 'cap', hatCol: [96, 62, 112], robe: [82, 54, 96], trim: [224, 182, 92], glasses: true }
+    },
+    {
+        who: 'ODDITY LORD', req: 'WEIRDNESS 50+ (+75%)', bonus: 0.75,
+        match: (p) => !p.dead && getWeirdnessScore(p.dna) >= 50,
+        npc: { hat: 'wizard', hatCol: [108, 36, 98], robe: [72, 26, 78], trim: [255, 148, 178], glowEyes: [255, 130, 190] }
+    },
+    {
+        who: 'MABEL', req: 'ANY MATURE (+25%)', bonus: 0.25,
+        match: (p) => !p.dead && p.growth >= 0.99,
+        npc: { hat: 'cap', hatCol: [112, 138, 96], robe: [94, 122, 82], trim: [232, 204, 148] }
+    }
 ];
 
 class PS1GreenhouseGame {
@@ -63,6 +111,8 @@ class PS1GreenhouseGame {
         };
         this.selectedCrossSerum = null;
         this.orders = [this.rollOrder(), this.rollOrder()];
+        this.activeOrderIdx = 0;
+        this.npcHappyTimer = 0;
 
         this.pendingSeedlings = null;
         this.hitboxes = [];
@@ -78,6 +128,7 @@ class PS1GreenhouseGame {
         this.waterDrops = [];
 
         this.loadState();
+        this.ensureDistinctParents();
         for (const p of this.plants) this.registerDiscoveries(p, true);
         this.orders = [this.rollOrder(), this.rollOrder()];
         this.bindPointer();
@@ -116,6 +167,15 @@ class PS1GreenhouseGame {
         this.selectedId = this.plants[0].id;
         this.parentAId = this.plants[0].id;
         this.parentBId = this.plants[1].id;
+    }
+
+    ensureDistinctParents() {
+        if (this.plants.length < 2) return;
+        if (!this.plants.some(p => p.id === this.parentAId)) this.parentAId = this.plants[0].id;
+        if (!this.plants.some(p => p.id === this.parentBId) || this.parentBId === this.parentAId) {
+            const other = this.plants.find(p => p.id !== this.parentAId);
+            if (other) this.parentBId = other.id;
+        }
     }
 
     ensureSlots() {
@@ -319,8 +379,7 @@ class PS1GreenhouseGame {
         } else {
             this.plants = this.plants.filter(x => x.id !== p.id);
             this.selectedId = this.plants[0].id;
-            if (this.parentAId === p.id) this.parentAId = this.plants[0].id;
-            if (this.parentBId === p.id) this.parentBId = this.plants[1] ? this.plants[1].id : this.plants[0].id;
+            this.ensureDistinctParents();
             this.showToast('COMPOSTED WITHERED PLANT');
         }
         this.audio.playClick();
@@ -342,6 +401,7 @@ class PS1GreenhouseGame {
         }
         const pA = this.getPlant(this.parentAId);
         const pB = this.getPlant(this.parentBId);
+        if (pA.id === pB.id) { this.showToast('PARENTS A & B MUST BE DIFFERENT!'); return; }
         if (pA.dead || pB.dead) { this.showToast('CANNOT CROSS DEAD PLANTS!'); return; }
         if (pA.growth < 0.99 || pB.growth < 0.99) { this.showToast('WAIT FOR PARENTS TO MATURE!'); return; }
 
@@ -421,8 +481,9 @@ class PS1GreenhouseGame {
         this.coins += earned;
         this.plants = this.plants.filter(x => x.id !== p.id);
         this.selectedId = this.plants[0].id;
-        if (this.parentAId === p.id) this.parentAId = this.plants[0].id;
-        if (this.parentBId === p.id) this.parentBId = this.plants[1] ? this.plants[1].id : this.plants[0].id;
+        this.ensureDistinctParents();
+        this.activeOrderIdx = orderIdx;
+        this.npcHappyTimer = 1.4;
         this.orders[orderIdx] = this.rollOrder(this.orders[1 - orderIdx].who);
         this.audio.playCoin();
         this.showToast(matched ? `${ord.who} LOVED IT! +${earned}G` : `SOLD FOR +${earned}G`);
@@ -509,6 +570,7 @@ class PS1GreenhouseGame {
 
         if (this.waterCooldown > 0) this.waterCooldown -= dt;
         if (this.toastTimer > 0) this.toastTimer -= dt;
+        if (this.npcHappyTimer > 0) this.npcHappyTimer -= dt;
         for (let i = this.waterDrops.length - 1; i >= 0; i--) {
             const d = this.waterDrops[i];
             d.y += d.vy * dt; d.life -= dt;
@@ -541,9 +603,22 @@ class PS1GreenhouseGame {
 
         // 2. 3D PS1 VIEWPORT (y: 22..246)
         const sel = this.getSelected();
+        const activeOrd = this.orders[this.activeOrderIdx] || this.orders[0];
         this.renderer.renderInViewport(sel, this.rotY, this.tiltX, this.time, 0, 22, W, 224, {
-            isShop: this.tab === 'shop'
+            isShop: this.tab === 'shop',
+            npcStyle: this.tab === 'shop' ? activeOrd.npc : null,
+            npcHappy: this.npcHappyTimer
         });
+        if (this.tab === 'shop' && activeOrd) {
+            // PS1 speech tag above the 3D NPC (tap NPC to cycle visiting customers!)
+            drawPS1Box(ctx, 166, 48, 148, 26, '#1f1914', activeOrd.match(sel) ? '#78d4a2' : '#e6c982');
+            drawPixelText(ctx, activeOrd.who, 240, 52, '#ffd66b', 1, 'center');
+            drawPixelText(ctx, activeOrd.req, 240, 63, activeOrd.match(sel) ? '#78d4a2' : '#efe7d6', 1, 'center');
+            this.addHit(166, 48, 148, 140, () => {
+                this.activeOrderIdx = 1 - this.activeOrderIdx;
+                this.audio.playClick();
+            });
+        }
 
         // Water drops
         ctx.fillStyle = '#8ad8f0';
@@ -728,7 +803,7 @@ class PS1GreenhouseGame {
         drawPixelText(ctx, `DROUGHT RES:${Math.round((sel.dna.droughtResist ?? 0.45) * 100)}%  MAX H2O:${sel.dna.overwaterLimit || 92}%`, 160, 421, '#a79e8c', 1, 'center');
 
         // Big CROSS POLLINATE Button (y: 444..480)
-        const canCross = !pA.dead && !pB.dead && pA.growth >= 0.99 && pB.growth >= 0.99 && this.plants.length < MAX_SHELF;
+        const canCross = pA.id !== pB.id && !pA.dead && !pB.dead && pA.growth >= 0.99 && pB.growth >= 0.99 && this.plants.length < MAX_SHELF;
         drawPS1Button(ctx, 8, 444, W - 16, 36, 'CROSS POLLINATE', {
             bg: '#8a5919', hi: '#ffd66b', textCol: '#fff7e0', disabled: !canCross
         });
@@ -944,12 +1019,22 @@ class PS1GreenhouseGame {
         this.autoSpin = true;
 
         if (this.shelfMode === 'pickA') {
+            if (p.id === this.parentBId) {
+                this.showToast('ALREADY PARENT B! PICK ANOTHER');
+                this.audio.playClick();
+                return;
+            }
             this.parentAId = p.id;
             this.shelfMode = 'inspect';
             this.tab = 'bench';
             this.audio.playPotSelect();
             this.showToast(`PARENT A: ${p.name}`);
         } else if (this.shelfMode === 'pickB') {
+            if (p.id === this.parentAId) {
+                this.showToast('ALREADY PARENT A! PICK ANOTHER');
+                this.audio.playClick();
+                return;
+            }
             this.parentBId = p.id;
             this.shelfMode = 'inspect';
             this.tab = 'bench';
@@ -980,9 +1065,13 @@ class PS1GreenhouseGame {
             const matched = ord.match(sel);
             const offer = matched ? Math.round(baseVal * (1 + ord.bonus)) : baseVal;
 
-            drawPS1Box(ctx, ox, oy, ow, oh, matched ? '#223827' : '#1b1612', matched ? '#78d4a2' : '#6e5e4d');
+            drawPS1Box(ctx, ox, oy, ow, oh, matched ? '#223827' : '#1b1612', this.activeOrderIdx === idx ? '#ffd66b' : (matched ? '#78d4a2' : '#6e5e4d'));
             drawPixelText(ctx, ord.who, ox + 6, oy + 6, '#ffd66b');
             drawPixelText(ctx, ord.req, ox + 6, oy + 18, matched ? '#78d4a2' : '#d8ceb4');
+            this.addHit(ox, oy, ow, 32, () => {
+                this.activeOrderIdx = idx;
+                this.audio.playClick();
+            });
             drawPS1Button(ctx, ox + 6, oy + 34, ow - 12, 23, matched ? `SELL ${offer}G!` : `SELL ${offer}G`, {
                 bg: matched ? '#2c5434' : '#4f351c',
                 hi: matched ? '#82e09b' : '#e6c982',

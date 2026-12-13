@@ -485,6 +485,115 @@ export function buildPlantGeometry(plant, time = 0) {
 }
 
 // =============================================================================
+// PS1 LOW-POLY 3D NPC CHARACTER MESH BUILDER (Shop Customers!)
+// =============================================================================
+export function buildNpcGeometry(npcStyle, time = 0, happyTimer = 0) {
+    const tris = [];
+    const addTri = (v0, v1, v2, col, emissive = 0) => tris.push({ v0, v1, v2, col, emissive });
+    const addQuad = (a, b, c, d, col, emissive = 0) => { addTri(a, b, c, col, emissive); addTri(a, c, d, col, emissive); };
+
+    const addBox = (cx, cy, cz, sx, sy, sz, col, emissive = 0) => {
+        const x0 = cx - sx / 2, x1 = cx + sx / 2;
+        const y0 = cy - sy / 2, y1 = cy + sy / 2;
+        const z0 = cz - sz / 2, z1 = cz + sz / 2;
+        const p000 = [x0, y0, z0], p100 = [x1, y0, z0], p110 = [x1, y1, z0], p010 = [x0, y1, z0];
+        const p001 = [x0, y0, z1], p101 = [x1, y0, z1], p111 = [x1, y1, z1], p011 = [x0, y1, z1];
+        addQuad(p001, p101, p111, p011, col, emissive); // front
+        addQuad(p100, p000, p010, p110, col, emissive); // back
+        addQuad(p010, p011, p111, p110, col, emissive); // top
+        addQuad(p000, p100, p101, p001, col, emissive); // bottom
+        addQuad(p101, p100, p110, p111, col, emissive); // right
+        addQuad(p000, p001, p011, p010, col, emissive); // left
+    };
+
+    const addCone = (cx, y0, cz, rad, h, sides, col, emissive = 0) => {
+        const tip = [cx, y0 + h, cz];
+        for (let i = 0; i < sides; i++) {
+            const a0 = (i / sides) * Math.PI * 2;
+            const a1 = ((i + 1) / sides) * Math.PI * 2;
+            addTri([cx + Math.cos(a0) * rad, y0, cz + Math.sin(a0) * rad],
+                   [cx + Math.cos(a1) * rad, y0, cz + Math.sin(a1) * rad], tip, col, emissive);
+        }
+    };
+
+    const s = npcStyle || {};
+    const robe = s.robe || [95, 118, 92];
+    const trim = s.trim || [210, 175, 105];
+    const skin = s.skin || [232, 194, 160];
+    const hatCol = s.hatCol || [70, 58, 48];
+    const hatType = s.hat || 'cap';
+
+    // Cozy PS1 idle breathing bob + joyful jump when you sell them a plant!
+    const jump = happyTimer > 0 ? Math.abs(Math.sin(happyTimer * 12)) * 0.25 : 0;
+    const bob = Math.sin(time * 2.4) * 0.04 + jump;
+    const nod = Math.sin(time * 1.4) * 0.04;
+
+    // Torso / Shoulders (standing behind shop counter)
+    addBox(0, -0.35 + bob * 0.6, 0, 0.92, 1.05, 0.52, robe);
+    // Collar / Scarf trim
+    addBox(0, 0.16 + bob * 0.7, 0.02, 0.74, 0.14, 0.56, trim, 0.1);
+    // Arms (slightly raised when happy!)
+    const armY = -0.25 + bob * 0.8 + (happyTimer > 0 ? 0.22 : 0);
+    addBox(-0.58, armY, 0.08, 0.24, 0.68, 0.26, robe);
+    addBox(0.58, armY, 0.08, 0.24, 0.68, 0.26, robe);
+    // Hands
+    addBox(-0.58, armY - 0.36, 0.14, 0.20, 0.18, 0.20, skin);
+    addBox(0.58, armY - 0.36, 0.14, 0.20, 0.18, 0.20, skin);
+
+    // Chunky PS1 Low-Poly Head
+    const hy = 0.56 + bob + nod;
+    addBox(0, hy, 0, 0.64, 0.62, 0.58, skin);
+
+    // Eyes (blinking occasionally!)
+    const blink = Math.sin(time * 1.9 + 1.2) > 0.95;
+    const eyeH = blink ? 0.03 : 0.09;
+    const eyeCol = s.glowEyes ? s.glowEyes : [24, 20, 26];
+    const eyeEm = s.glowEyes ? 0.85 : 0;
+    addBox(-0.14, hy + 0.04, 0.30, 0.09, eyeH, 0.04, eyeCol, eyeEm);
+    addBox(0.14, hy + 0.04, 0.30, 0.09, eyeH, 0.04, eyeCol, eyeEm);
+
+    // Beard or Spectacles
+    if (s.beard) {
+        addBox(0, hy - 0.28, 0.26, 0.52, 0.34, 0.18, s.beard);
+    }
+    if (s.glasses) {
+        addBox(-0.14, hy + 0.04, 0.32, 0.17, 0.15, 0.03, [230, 210, 140], 0.2);
+        addBox(0.14, hy + 0.04, 0.32, 0.17, 0.15, 0.03, [230, 210, 140], 0.2);
+    }
+
+    // Distinct PS1 Hats & Hoods!
+    const hatY = hy + 0.32;
+    if (hatType === 'chef') {
+        addBox(0, hatY + 0.08, 0, 0.68, 0.18, 0.64, [245, 240, 230]);
+        addBox(0, hatY + 0.34, 0, 0.78, 0.40, 0.72, [252, 248, 240]);
+    } else if (hatType === 'witch' || hatType === 'wizard') {
+        addBox(0, hatY + 0.02, 0, 1.12, 0.08, 1.12, hatCol);
+        addCone(0, hatY + 0.05, 0, 0.44, 0.82, 6, hatCol, hatType === 'wizard' ? 0.2 : 0);
+        addBox(0, hatY + 0.12, 0, 0.52, 0.08, 0.52, trim, 0.3);
+    } else if (hatType === 'hood') {
+        addBox(0, hy + 0.06, -0.06, 0.80, 0.76, 0.70, hatCol);
+        addCone(0, hatY + 0.06, -0.05, 0.42, 0.42, 5, hatCol);
+    } else if (hatType === 'crown') {
+        addBox(0, hatY + 0.08, 0, 0.68, 0.22, 0.64, [242, 204, 56], 0.45);
+        for (const px of [-0.24, 0, 0.24]) {
+            addCone(px, hatY + 0.18, 0.26, 0.09, 0.20, 4, [255, 232, 110], 0.6);
+        }
+    } else if (hatType === 'straw') {
+        addBox(0, hatY + 0.02, 0, 1.16, 0.07, 1.16, [224, 194, 118]);
+        addBox(0, hatY + 0.16, 0, 0.66, 0.24, 0.66, [212, 178, 98]);
+        addBox(0, hatY + 0.09, 0, 0.70, 0.07, 0.70, trim);
+    } else if (hatType === 'mushroom') {
+        addCone(0, hatY - 0.04, 0, 0.76, 0.54, 7, hatCol, 0.25);
+    } else {
+        // Cozy village cap / bonnet
+        addBox(0, hatY + 0.08, -0.04, 0.72, 0.24, 0.70, hatCol);
+        addBox(0, hatY + 0.02, 0.28, 0.66, 0.07, 0.22, trim);
+    }
+
+    return tris;
+}
+
+// =============================================================================
 // PS1 3D SOFTWARE RASTERIZER (Unified Single-Canvas Viewport + Full-Frame Dither)
 // =============================================================================
 export class PS1Renderer {
@@ -492,6 +601,55 @@ export class PS1Renderer {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d', { willReadFrequently: true });
         this.lightDir = vNorm([0.55, 0.78, 0.45]);
+    }
+
+    projectAndDrawTris(tris, vx, vy, vw, vh, camDist, fov, cx, cy, rotAngleY, tiltX, yOffset = -0.25) {
+        const ctx = this.ctx;
+        const projected = [];
+        for (let i = 0; i < tris.length; i++) {
+            const tr = tris[i];
+            const transform = (v) => {
+                let p = rotY(v, rotAngleY);
+                p = rotX(p, tiltX);
+                return [p[0], p[1] + yOffset, p[2] + camDist];
+            };
+            const p0 = transform(tr.v0);
+            const p1 = transform(tr.v1);
+            const p2 = transform(tr.v2);
+            if (p0[2] <= 0.3 || p1[2] <= 0.3 || p2[2] <= 0.3) continue;
+
+            const e1 = vSub(p1, p0);
+            const e2 = vSub(p2, p0);
+            const n = vNorm(vCross(e1, e2));
+            const ndl = Math.abs(vDot(n, this.lightDir));
+            const shade = Math.min(1.18, 0.42 + ndl * 0.65 + tr.emissive * 0.55);
+
+            const s0x = Math.round(cx + (p0[0] / p0[2]) * fov);
+            const s0y = Math.round(cy - (p0[1] / p0[2]) * fov);
+            const s1x = Math.round(cx + (p1[0] / p1[2]) * fov);
+            const s1y = Math.round(cy - (p1[1] / p1[2]) * fov);
+            const s2x = Math.round(cx + (p2[0] / p2[2]) * fov);
+            const s2y = Math.round(cy - (p2[1] / p2[2]) * fov);
+
+            const depth = (p0[2] + p1[2] + p2[2]) / 3;
+            const r = Math.min(255, Math.round(tr.col[0] * shade));
+            const g = Math.min(255, Math.round(tr.col[1] * shade));
+            const b = Math.min(255, Math.round(tr.col[2] * shade));
+
+            projected.push({ s0x, s0y, s1x, s1y, s2x, s2y, depth, fill: `rgb(${r},${g},${b})` });
+        }
+
+        projected.sort((a, b) => b.depth - a.depth);
+        for (let i = 0; i < projected.length; i++) {
+            const p = projected[i];
+            ctx.fillStyle = p.fill;
+            ctx.beginPath();
+            ctx.moveTo(p.s0x, p.s0y);
+            ctx.lineTo(p.s1x, p.s1y);
+            ctx.lineTo(p.s2x, p.s2y);
+            ctx.closePath();
+            ctx.fill();
+        }
     }
 
     renderInViewport(plant, rotAngleY, tiltX, time, vx, vy, vw, vh, options = {}) {
@@ -587,6 +745,18 @@ export class PS1Renderer {
             }
 
             // Wooden Sill / Shop Counter
+            if (isShop && options.npcStyle) {
+                // Draw 3D PS1 Customer NPC standing BEHIND the shop counter!
+                const npcTris = buildNpcGeometry(options.npcStyle, time, options.npcHappy || 0);
+                const npcRot = -0.25 + Math.sin(time * 0.7) * 0.14;
+                this.projectAndDrawTris(
+                    npcTris, vx, vy, vw, vh,
+                    4.8, vh * 1.18,
+                    vx + vw * 0.71, vy + vh * 0.56,
+                    npcRot, 0.08, -0.05
+                );
+            }
+
             const wood = ctx.createLinearGradient(vx, vy + vh * 0.68, vx, vy + vh);
             wood.addColorStop(0, '#785032');
             wood.addColorStop(0.2, '#5c3b23');
@@ -595,65 +765,21 @@ export class PS1Renderer {
             ctx.fillRect(vx, vy + Math.floor(vh * 0.68), vw, Math.ceil(vh * 0.34));
 
             // Soft pot shadow
+            const potCenterX = (isShop && options.npcStyle) ? (vx + vw * 0.33) : (vx + vw * 0.5);
             ctx.fillStyle = 'rgba(18, 10, 6, 0.40)';
             ctx.beginPath();
-            ctx.ellipse(vx + vw * 0.5, vy + vh * 0.78, vw * 0.16, vh * 0.05, 0, 0, Math.PI * 2);
+            ctx.ellipse(potCenterX, vy + vh * 0.78, vw * 0.15, vh * 0.048, 0, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // 2. Build & Project 3D Triangles with PS1 Integer Vertex Snapping
+        // 2. Build & Project 3D Plant Triangles with PS1 Integer Vertex Snapping
         const tris = buildPlantGeometry(plant, time);
-        const camDist = isThumb ? 4.9 : 4.65;
+        const camDist = isThumb ? 4.9 : (isShop && options.npcStyle ? 5.15 : 4.65);
         const fov = isThumb ? (vw * 1.12) : (vh * 1.24);
-        const cx = vx + vw * 0.5;
+        const cx = (isShop && options.npcStyle) ? (vx + vw * 0.33) : (vx + vw * 0.5);
         const cy = vy + (isThumb ? vh * 0.63 : vh * 0.61);
 
-        const projected = [];
-        for (let i = 0; i < tris.length; i++) {
-            const tr = tris[i];
-            const transform = (v) => {
-                let p = rotY(v, rotAngleY);
-                p = rotX(p, tiltX);
-                return [p[0], p[1] - 0.25, p[2] + camDist];
-            };
-            const p0 = transform(tr.v0);
-            const p1 = transform(tr.v1);
-            const p2 = transform(tr.v2);
-            if (p0[2] <= 0.3 || p1[2] <= 0.3 || p2[2] <= 0.3) continue;
-
-            const e1 = vSub(p1, p0);
-            const e2 = vSub(p2, p0);
-            const n = vNorm(vCross(e1, e2));
-            const ndl = Math.abs(vDot(n, this.lightDir));
-            const shade = Math.min(1.18, 0.42 + ndl * 0.65 + tr.emissive * 0.55);
-
-            // PS1 Integer Vertex Snapping
-            const s0x = Math.round(cx + (p0[0] / p0[2]) * fov);
-            const s0y = Math.round(cy - (p0[1] / p0[2]) * fov);
-            const s1x = Math.round(cx + (p1[0] / p1[2]) * fov);
-            const s1y = Math.round(cy - (p1[1] / p1[2]) * fov);
-            const s2x = Math.round(cx + (p2[0] / p2[2]) * fov);
-            const s2y = Math.round(cy - (p2[1] / p2[2]) * fov);
-
-            const depth = (p0[2] + p1[2] + p2[2]) / 3;
-            const r = Math.min(255, Math.round(tr.col[0] * shade));
-            const g = Math.min(255, Math.round(tr.col[1] * shade));
-            const b = Math.min(255, Math.round(tr.col[2] * shade));
-
-            projected.push({ s0x, s0y, s1x, s1y, s2x, s2y, depth, fill: `rgb(${r},${g},${b})` });
-        }
-
-        projected.sort((a, b) => b.depth - a.depth);
-        for (let i = 0; i < projected.length; i++) {
-            const p = projected[i];
-            ctx.fillStyle = p.fill;
-            ctx.beginPath();
-            ctx.moveTo(p.s0x, p.s0y);
-            ctx.lineTo(p.s1x, p.s1y);
-            ctx.lineTo(p.s2x, p.s2y);
-            ctx.closePath();
-            ctx.fill();
-        }
+        this.projectAndDrawTris(tris, vx, vy, vw, vh, camDist, fov, cx, cy, rotAngleY, tiltX, -0.25);
 
         ctx.restore();
     }
