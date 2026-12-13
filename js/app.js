@@ -62,19 +62,19 @@ const CUSTOMER_ORDERS = [
         npc: { hat: 'crown', robe: [138, 42, 74], trim: [242, 204, 56] }
     },
     {
-        who: 'CURIO DEALER', req: 'GEN 2+ MATURE (+45%)', bonus: 0.45,
+        who: 'DR. WALTER', req: 'GEN 2+ MATURE (+45%)', bonus: 0.45,
         match: (p) => !p.dead && p.gen >= 2 && p.growth >= 0.99,
-        npc: { hat: 'cap', hatCol: [96, 62, 112], robe: [82, 54, 96], trim: [224, 182, 92], glasses: true }
+        npc: { hat: 'scientist', robe: [212, 214, 210], shirt: [158, 174, 184], trim: [156, 38, 38], hair: [204, 202, 198], glasses: true }
     },
     {
-        who: 'ODDITY LORD', req: 'WEIRDNESS 50+ (+75%)', bonus: 0.75,
+        who: 'THE BRIEFCASE', req: 'WEIRDNESS 50+ (+75%)', bonus: 0.75,
         match: (p) => !p.dead && getWeirdnessScore(p.dna) >= 50,
-        npc: { hat: 'wizard', hatCol: [108, 36, 98], robe: [72, 26, 78], trim: [255, 148, 178], glowEyes: [255, 130, 190] }
+        npc: { hat: 'cap', hatCol: [58, 64, 72], robe: [54, 62, 74], shirt: [195, 202, 208], trim: [36, 42, 58], skin: [204, 178, 162], glowEyes: [148, 224, 186] }
     },
     {
-        who: 'MABEL', req: 'ANY MATURE (+25%)', bonus: 0.25,
+        who: 'GUARD BARNARD', req: 'ANY MATURE (+25%)', bonus: 0.25,
         match: (p) => !p.dead && p.growth >= 0.99,
-        npc: { hat: 'cap', hatCol: [112, 138, 96], robe: [94, 122, 82], trim: [232, 204, 148] }
+        npc: { hat: 'cap', hatCol: [48, 62, 86], robe: [66, 86, 114], shirt: [176, 188, 198], trim: [32, 42, 62] }
     }
 ];
 
@@ -113,6 +113,7 @@ class PS1GreenhouseGame {
         this.orders = [this.rollOrder(), this.rollOrder()];
         this.activeOrderIdx = 0;
         this.npcHappyTimer = 0;
+        this.npcTalkTimer = 2.2;
 
         this.pendingSeedlings = null;
         this.hitboxes = [];
@@ -139,7 +140,7 @@ class PS1GreenhouseGame {
         const genMax = this.plants.length ? Math.max(...this.plants.map(p => p.gen)) : 0;
         let pool = CUSTOMER_ORDERS.filter(o => o.who !== excludeWho);
         if (genMax < 2) {
-            pool = pool.filter(o => !['THE WATCHER', 'STARGAZER', 'ODDITY LORD'].includes(o.who));
+            pool = pool.filter(o => !['THE WATCHER', 'STARGAZER', 'THE BRIEFCASE'].includes(o.who));
         }
         return pool[Math.floor(Math.random() * pool.length)];
     }
@@ -571,6 +572,7 @@ class PS1GreenhouseGame {
         if (this.waterCooldown > 0) this.waterCooldown -= dt;
         if (this.toastTimer > 0) this.toastTimer -= dt;
         if (this.npcHappyTimer > 0) this.npcHappyTimer -= dt;
+        if (this.npcTalkTimer > 0) this.npcTalkTimer -= dt;
         for (let i = this.waterDrops.length - 1; i >= 0; i--) {
             const d = this.waterDrops[i];
             d.y += d.vy * dt; d.life -= dt;
@@ -607,7 +609,8 @@ class PS1GreenhouseGame {
         this.renderer.renderInViewport(sel, this.rotY, this.tiltX, this.time, 0, 22, W, 224, {
             isShop: this.tab === 'shop',
             npcStyle: this.tab === 'shop' ? activeOrd.npc : null,
-            npcHappy: this.npcHappyTimer
+            npcHappy: this.npcHappyTimer,
+            npcTalk: this.npcTalkTimer
         });
         if (this.tab === 'shop' && activeOrd) {
             // PS1 speech tag above the 3D NPC (tap NPC to cycle visiting customers!)
@@ -616,6 +619,7 @@ class PS1GreenhouseGame {
             drawPixelText(ctx, activeOrd.req, 240, 63, activeOrd.match(sel) ? '#78d4a2' : '#efe7d6', 1, 'center');
             this.addHit(166, 48, 148, 140, () => {
                 this.activeOrderIdx = 1 - this.activeOrderIdx;
+                this.npcTalkTimer = 2.4;
                 this.audio.playClick();
             });
         }
@@ -690,6 +694,7 @@ class PS1GreenhouseGame {
             this.addHit(tx, 246, 80, 24, () => {
                 this.tab = t.id;
                 if (t.id === 'shelf') this.shelfMode = 'inspect';
+                if (t.id === 'shop') this.npcTalkTimer = 2.4;
                 this.moveSourceSlot = -1;
                 this.audio.playClick();
             });
@@ -1070,6 +1075,7 @@ class PS1GreenhouseGame {
             drawPixelText(ctx, ord.req, ox + 6, oy + 18, matched ? '#78d4a2' : '#d8ceb4');
             this.addHit(ox, oy, ow, 32, () => {
                 this.activeOrderIdx = idx;
+                this.npcTalkTimer = 2.4;
                 this.audio.playClick();
             });
             drawPS1Button(ctx, ox + 6, oy + 34, ow - 12, 23, matched ? `SELL ${offer}G!` : `SELL ${offer}G`, {

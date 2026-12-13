@@ -485,12 +485,37 @@ export function buildPlantGeometry(plant, time = 0) {
 }
 
 // =============================================================================
-// PS1 LOW-POLY 3D NPC CHARACTER MESH BUILDER (Shop Customers!)
+// HALF-LIFE 1 / GOLDSRC-ESQUE LOW-POLY 3D NPC BUILDER (Faceted, Angular, Jaw-Flap!)
 // =============================================================================
-export function buildNpcGeometry(npcStyle, time = 0, happyTimer = 0) {
+export function buildNpcGeometry(npcStyle, time = 0, happyTimer = 0, talkTimer = 0) {
     const tris = [];
     const addTri = (v0, v1, v2, col, emissive = 0) => tris.push({ v0, v1, v2, col, emissive });
     const addQuad = (a, b, c, d, col, emissive = 0) => { addTri(a, b, c, col, emissive); addTri(a, c, d, col, emissive); };
+
+    // Tapered hexagonal/polygonal prism (classic 1998 GoldSrc body/head/limb building block!)
+    const addFrustum = (cx, y0, cz, rx0, rz0, y1, rx1, rz1, sides, col, emissive = 0, rotOff = 0) => {
+        for (let i = 0; i < sides; i++) {
+            const a0 = (i / sides) * Math.PI * 2 + rotOff;
+            const a1 = ((i + 1) / sides) * Math.PI * 2 + rotOff;
+            const p00 = [cx + Math.cos(a0) * rx0, y0, cz + Math.sin(a0) * rz0];
+            const p10 = [cx + Math.cos(a1) * rx0, y0, cz + Math.sin(a1) * rz0];
+            const p11 = [cx + Math.cos(a1) * rx1, y1, cz + Math.sin(a1) * rz1];
+            const p01 = [cx + Math.cos(a0) * rx1, y1, cz + Math.sin(a0) * rz1];
+            addQuad(p00, p10, p11, p01, col, emissive);
+        }
+    };
+
+    const addCap = (cx, y, cz, rx, rz, sides, col, flip = false, emissive = 0, rotOff = 0) => {
+        const ctr = [cx, y, cz];
+        for (let i = 0; i < sides; i++) {
+            const a0 = (i / sides) * Math.PI * 2 + rotOff;
+            const a1 = ((i + 1) / sides) * Math.PI * 2 + rotOff;
+            const p0 = [cx + Math.cos(a0) * rx, y, cz + Math.sin(a0) * rz];
+            const p1 = [cx + Math.cos(a1) * rx, y, cz + Math.sin(a1) * rz];
+            if (flip) addTri(ctr, p1, p0, col, emissive);
+            else addTri(ctr, p0, p1, col, emissive);
+        }
+    };
 
     const addBox = (cx, cy, cz, sx, sy, sz, col, emissive = 0) => {
         const x0 = cx - sx / 2, x1 = cx + sx / 2;
@@ -498,12 +523,12 @@ export function buildNpcGeometry(npcStyle, time = 0, happyTimer = 0) {
         const z0 = cz - sz / 2, z1 = cz + sz / 2;
         const p000 = [x0, y0, z0], p100 = [x1, y0, z0], p110 = [x1, y1, z0], p010 = [x0, y1, z0];
         const p001 = [x0, y0, z1], p101 = [x1, y0, z1], p111 = [x1, y1, z1], p011 = [x0, y1, z1];
-        addQuad(p001, p101, p111, p011, col, emissive); // front
-        addQuad(p100, p000, p010, p110, col, emissive); // back
-        addQuad(p010, p011, p111, p110, col, emissive); // top
-        addQuad(p000, p100, p101, p001, col, emissive); // bottom
-        addQuad(p101, p100, p110, p111, col, emissive); // right
-        addQuad(p000, p001, p011, p010, col, emissive); // left
+        addQuad(p001, p101, p111, p011, col, emissive);
+        addQuad(p100, p000, p010, p110, col, emissive);
+        addQuad(p010, p011, p111, p110, col, emissive);
+        addQuad(p000, p100, p101, p001, col, emissive);
+        addQuad(p101, p100, p110, p111, col, emissive);
+        addQuad(p000, p001, p011, p010, col, emissive);
     };
 
     const addCone = (cx, y0, cz, rad, h, sides, col, emissive = 0) => {
@@ -517,77 +542,165 @@ export function buildNpcGeometry(npcStyle, time = 0, happyTimer = 0) {
     };
 
     const s = npcStyle || {};
-    const robe = s.robe || [95, 118, 92];
-    const trim = s.trim || [210, 175, 105];
-    const skin = s.skin || [232, 194, 160];
-    const hatCol = s.hatCol || [70, 58, 48];
-    const hatType = s.hat || 'cap';
+    const robe = s.robe || [205, 208, 204];       // Lab-coat / jacket tone
+    const shirt = s.shirt || [164, 174, 178];     // Undershirt
+    const trim = s.trim || [148, 42, 42];         // Tie / lapel accent
+    const skin = s.skin || [218, 180, 150];       // Slightly desaturated 1998 GoldSrc skin
+    const skinDark = [Math.round(skin[0] * 0.80), Math.round(skin[1] * 0.78), Math.round(skin[2] * 0.78)];
+    const hair = s.hair || [178, 174, 168];
+    const hatCol = s.hatCol || [68, 62, 56];
+    const hatType = s.hat || 'scientist';
 
-    // Cozy PS1 idle breathing bob + joyful jump when you sell them a plant!
-    const jump = happyTimer > 0 ? Math.abs(Math.sin(happyTimer * 12)) * 0.25 : 0;
-    const bob = Math.sin(time * 2.4) * 0.04 + jump;
-    const nod = Math.sin(time * 1.4) * 0.04;
+    // Subtle stiff GoldSrc idle sway & head look-around
+    const jump = happyTimer > 0 ? Math.abs(Math.sin(happyTimer * 10)) * 0.16 : 0;
+    const breath = Math.sin(time * 2.1) * 0.025 + jump;
+    const headYaw = Math.sin(time * 0.85) * 0.16;
+    const headPitch = Math.sin(time * 1.3) * 0.06;
+    // Classic Half-Life 1 hinged jaw flap when talking!
+    const talking = (talkTimer > 0 || happyTimer > 0);
+    const jawDrop = talking ? (0.04 + Math.abs(Math.sin(time * 18)) * 0.09) : 0.0;
 
-    // Torso / Shoulders (standing behind shop counter)
-    addBox(0, -0.35 + bob * 0.6, 0, 0.92, 1.05, 0.52, robe);
-    // Collar / Scarf trim
-    addBox(0, 0.16 + bob * 0.7, 0.02, 0.74, 0.14, 0.56, trim, 0.1);
-    // Arms (slightly raised when happy!)
-    const armY = -0.25 + bob * 0.8 + (happyTimer > 0 ? 0.22 : 0);
-    addBox(-0.58, armY, 0.08, 0.24, 0.68, 0.26, robe);
-    addBox(0.58, armY, 0.08, 0.24, 0.68, 0.26, robe);
-    // Hands
-    addBox(-0.58, armY - 0.36, 0.14, 0.20, 0.18, 0.20, skin);
-    addBox(0.58, armY - 0.36, 0.14, 0.20, 0.18, 0.20, skin);
+    // 1. ANGULAR SLOPED TORSO (Waist -> Broad Shoulders -> Tapered Collar)
+    addFrustum(0, -0.95 + breath * 0.4, 0, 0.36, 0.22, -0.05 + breath * 0.6, 0.56, 0.28, 6, robe, 0, Math.PI / 6);
+    // Sloped shoulder cap
+    addFrustum(0, -0.05 + breath * 0.6, 0, 0.56, 0.28, 0.14 + breath * 0.7, 0.24, 0.18, 6, robe, 0, Math.PI / 6);
+    // V-neck undershirt + GoldSrc necktie!
+    addTri([-0.16, 0.10 + breath * 0.7, 0.24], [0.16, 0.10 + breath * 0.7, 0.24], [0, -0.34 + breath * 0.6, 0.30], shirt);
+    addTri([-0.05, 0.06 + breath * 0.7, 0.27], [0.05, 0.06 + breath * 0.7, 0.27], [0, -0.44 + breath * 0.6, 0.31], trim, 0.1);
+    // Sharp coat lapels
+    addTri([-0.26, 0.06 + breath * 0.7, 0.25], [-0.14, 0.11 + breath * 0.7, 0.26], [-0.04, -0.30 + breath * 0.6, 0.30], [robe[0] * 0.88 | 0, robe[1] * 0.88 | 0, robe[2] * 0.88 | 0]);
+    addTri([0.14, 0.11 + breath * 0.7, 0.26], [0.26, 0.06 + breath * 0.7, 0.25], [0.04, -0.30 + breath * 0.6, 0.30], [robe[0] * 0.88 | 0, robe[1] * 0.88 | 0, robe[2] * 0.88 | 0]);
 
-    // Chunky PS1 Low-Poly Head
-    const hy = 0.56 + bob + nod;
-    addBox(0, hy, 0, 0.64, 0.62, 0.58, skin);
-
-    // Eyes (blinking occasionally!)
-    const blink = Math.sin(time * 1.9 + 1.2) > 0.95;
-    const eyeH = blink ? 0.03 : 0.09;
-    const eyeCol = s.glowEyes ? s.glowEyes : [24, 20, 26];
-    const eyeEm = s.glowEyes ? 0.85 : 0;
-    addBox(-0.14, hy + 0.04, 0.30, 0.09, eyeH, 0.04, eyeCol, eyeEm);
-    addBox(0.14, hy + 0.04, 0.30, 0.09, eyeH, 0.04, eyeCol, eyeEm);
-
-    // Beard or Spectacles
-    if (s.beard) {
-        addBox(0, hy - 0.28, 0.26, 0.52, 0.34, 0.18, s.beard);
+    // 2. ARTICULATED ANGULAR ARMS (Upper arm + Elbow + Forearm gesturing)
+    for (const side of [-1, 1]) {
+        const gesture = (talking && side === 1) ? Math.sin(time * 6) * 0.14 : (happyTimer > 0 ? 0.24 : 0);
+        const shX = side * 0.50, shY = -0.02 + breath * 0.65;
+        const elX = side * 0.58, elY = -0.44 + breath * 0.6 + gesture * 0.5;
+        const haX = side * 0.42, haY = -0.48 + breath * 0.6 + gesture;
+        // Upper arm
+        addFrustum(shX, elY, 0.02, 0.11, 0.11, shY, 0.14, 0.13, 5, robe);
+        // Forearm angled slightly forward
+        addBox((elX + haX) * 0.5, (elY + haY) * 0.5, 0.18, 0.16, 0.16, 0.36, robe);
+        // Angular low-poly hand
+        addBox(haX, haY, 0.38, 0.15, 0.12, 0.16, skin);
     }
-    if (s.glasses) {
-        addBox(-0.14, hy + 0.04, 0.32, 0.17, 0.15, 0.03, [230, 210, 140], 0.2);
-        addBox(0.14, hy + 0.04, 0.32, 0.17, 0.15, 0.03, [230, 210, 140], 0.2);
-    }
 
-    // Distinct PS1 Hats & Hoods!
-    const hatY = hy + 0.32;
-    if (hatType === 'chef') {
-        addBox(0, hatY + 0.08, 0, 0.68, 0.18, 0.64, [245, 240, 230]);
-        addBox(0, hatY + 0.34, 0, 0.78, 0.40, 0.72, [252, 248, 240]);
-    } else if (hatType === 'witch' || hatType === 'wizard') {
-        addBox(0, hatY + 0.02, 0, 1.12, 0.08, 1.12, hatCol);
-        addCone(0, hatY + 0.05, 0, 0.44, 0.82, 6, hatCol, hatType === 'wizard' ? 0.2 : 0);
-        addBox(0, hatY + 0.12, 0, 0.52, 0.08, 0.52, trim, 0.3);
-    } else if (hatType === 'hood') {
-        addBox(0, hy + 0.06, -0.06, 0.80, 0.76, 0.70, hatCol);
-        addCone(0, hatY + 0.06, -0.05, 0.42, 0.42, 5, hatCol);
-    } else if (hatType === 'crown') {
-        addBox(0, hatY + 0.08, 0, 0.68, 0.22, 0.64, [242, 204, 56], 0.45);
-        for (const px of [-0.24, 0, 0.24]) {
-            addCone(px, hatY + 0.18, 0.26, 0.09, 0.20, 4, [255, 232, 110], 0.6);
+    // 3. DISTINCT GAUNT NECK
+    const neckY = 0.12 + breath * 0.75;
+    addFrustum(0, neckY, 0, 0.15, 0.14, neckY + 0.20, 0.14, 0.13, 6, skinDark);
+
+    // 4. CHISELED HALF-LIFE 1 FACETED HEAD (with jaw, brow ridge, cheekbones & pointed nose!)
+    const headBaseY = neckY + 0.16;
+    const headTris = [];
+    const hTri = (a, b, c, col, em = 0) => headTris.push({ v0: a, v1: b, v2: c, col, emissive: em });
+    const hQuad = (a, b, c, d, col, em = 0) => { hTri(a, b, c, col, em); hTri(a, c, d, col, em); };
+
+    // Helper to build head in local head-space, then rotate by headYaw/headPitch!
+    const hFrustum = (y0, rx0, rz0, y1, rx1, rz1, col, em = 0) => {
+        const sides = 6;
+        for (let i = 0; i < sides; i++) {
+            const a0 = (i / sides) * Math.PI * 2 + Math.PI / 6;
+            const a1 = ((i + 1) / sides) * Math.PI * 2 + Math.PI / 6;
+            hQuad(
+                [Math.cos(a0) * rx0, y0, Math.sin(a0) * rz0],
+                [Math.cos(a1) * rx0, y0, Math.sin(a1) * rz0],
+                [Math.cos(a1) * rx1, y1, Math.sin(a1) * rz1],
+                [Math.cos(a0) * rx1, y1, Math.sin(a0) * rz1],
+                col, em
+            );
         }
-    } else if (hatType === 'straw') {
-        addBox(0, hatY + 0.02, 0, 1.16, 0.07, 1.16, [224, 194, 118]);
-        addBox(0, hatY + 0.16, 0, 0.66, 0.24, 0.66, [212, 178, 98]);
-        addBox(0, hatY + 0.09, 0, 0.70, 0.07, 0.70, trim);
-    } else if (hatType === 'mushroom') {
-        addCone(0, hatY - 0.04, 0, 0.76, 0.54, 7, hatCol, 0.25);
+    };
+
+    // Chin / Lower Jaw (flaps down when talking!)
+    hFrustum(0.0 - jawDrop, 0.15, 0.16, 0.17 - jawDrop * 0.4, 0.25, 0.24, skinDark);
+    // Mouth interior dark slit when jaw opens
+    if (jawDrop > 0.02) {
+        hQuad([-0.10, 0.11 - jawDrop, 0.22], [0.10, 0.11 - jawDrop, 0.22], [0.09, 0.17, 0.24], [-0.09, 0.17, 0.24], [38, 18, 20]);
     } else {
-        // Cozy village cap / bonnet
-        addBox(0, hatY + 0.08, -0.04, 0.72, 0.24, 0.70, hatCol);
-        addBox(0, hatY + 0.02, 0.28, 0.66, 0.07, 0.22, trim);
+        // Stern closed GoldSrc mouth line
+        hQuad([-0.10, 0.13, 0.23], [0.10, 0.13, 0.23], [0.10, 0.15, 0.23], [-0.10, 0.15, 0.23], [88, 56, 52]);
+    }
+    // Mid-face / Cheekbones -> Brow -> Cranium dome
+    hFrustum(0.16, 0.25, 0.24, 0.40, 0.29, 0.29, skin);
+    hFrustum(0.40, 0.29, 0.29, 0.56, 0.26, 0.27, skin);
+    hFrustum(0.56, 0.26, 0.27, 0.64, 0.14, 0.16, hatType === 'scientist' ? skin : hair);
+
+    // Pronounced angular Half-Life nose pyramid!
+    const nTip = [0, 0.24, 0.37];
+    hTri([-0.06, 0.22, 0.26], [0.06, 0.22, 0.26], nTip, skinDark);
+    hTri([-0.06, 0.22, 0.26], nTip, [0, 0.37, 0.28], skin);
+    hTri([0.06, 0.22, 0.26], [0, 0.37, 0.28], nTip, skin);
+
+    // Recessed brow ridge & shadowed eye sockets!
+    hQuad([-0.22, 0.37, 0.26], [0.22, 0.37, 0.26], [0.20, 0.42, 0.29], [-0.20, 0.42, 0.29], skinDark);
+    const blink = Math.sin(time * 1.9 + 1.2) > 0.96;
+    const eyeCol = s.glowEyes || [24, 24, 30];
+    const eyeEm = s.glowEyes ? 0.9 : 0;
+    const eyH = blink ? 0.015 : 0.055;
+    for (const sx of [-0.11, 0.11]) {
+        // Sclera + dark pupil
+        if (!s.glowEyes) hQuad([sx - 0.055, 0.31, 0.275], [sx + 0.055, 0.31, 0.275], [sx + 0.055, 0.31 + eyH, 0.275], [sx - 0.055, 0.31 + eyH, 0.275], [225, 224, 218]);
+        hQuad([sx - 0.03, 0.315, 0.285], [sx + 0.03, 0.315, 0.285], [sx + 0.03, 0.315 + eyH * 0.8, 0.285], [sx - 0.03, 0.315 + eyH * 0.8, 0.285], eyeCol, eyeEm);
+    }
+
+    // Side angular ears
+    for (const side of [-1, 1]) {
+        hTri([side * 0.27, 0.24, 0.0], [side * 0.33, 0.31, -0.02], [side * 0.27, 0.37, 0.0], skinDark);
+    }
+
+    // Thick 1998 Scientist Spectacles / Goggles
+    if (s.glasses) {
+        const gCol = [48, 44, 42];
+        const lens = [165, 210, 225];
+        for (const sx of [-0.11, 0.11]) {
+            hQuad([sx - 0.08, 0.29, 0.30], [sx + 0.08, 0.29, 0.30], [sx + 0.08, 0.39, 0.30], [sx - 0.08, 0.39, 0.30], lens, 0.35);
+            hQuad([sx - 0.09, 0.38, 0.31], [sx + 0.09, 0.38, 0.31], [sx + 0.09, 0.40, 0.31], [sx - 0.09, 0.40, 0.31], gCol);
+        }
+        hQuad([-0.03, 0.34, 0.31], [0.03, 0.34, 0.31], [0.03, 0.36, 0.31], [-0.03, 0.36, 0.31], gCol);
+    }
+
+    // Angular GoldSrc Beard / Mustache
+    if (s.beard) {
+        hTri([-0.19, 0.14 - jawDrop, 0.23], [0.19, 0.14 - jawDrop, 0.23], [0, -0.16 - jawDrop, 0.25], s.beard);
+        hTri([-0.14, 0.20, 0.27], [0.14, 0.20, 0.27], [0, 0.15, 0.30], s.beard);
+    }
+
+    // Hair / Headgear in local head-space
+    if (hatType === 'scientist') {
+        // Iconic Half-Life Einstein / Walter white hair tufts on sides & back!
+        for (const side of [-1, 1]) {
+            hQuad([side * 0.26, 0.34, -0.22], [side * 0.38, 0.42, -0.02], [side * 0.32, 0.56, 0.06], [side * 0.24, 0.50, -0.24], hair);
+        }
+    } else if (hatType === 'chef') {
+        hFrustum(0.54, 0.28, 0.28, 0.66, 0.30, 0.30, [242, 238, 230]);
+        hFrustum(0.66, 0.32, 0.32, 0.94, 0.26, 0.26, [250, 246, 240]);
+    } else if (hatType === 'witch' || hatType === 'wizard') {
+        hFrustum(0.50, 0.56, 0.56, 0.54, 0.30, 0.30, hatCol);
+        hFrustum(0.54, 0.28, 0.28, 1.15, 0.02, 0.02, hatCol, hatType === 'wizard' ? 0.2 : 0);
+    } else if (hatType === 'hood') {
+        hFrustum(0.10, 0.35, 0.34, 0.66, 0.32, 0.32, hatCol);
+        hFrustum(0.66, 0.32, 0.32, 0.88, 0.05, 0.08, hatCol);
+    } else if (hatType === 'crown') {
+        hFrustum(0.52, 0.28, 0.28, 0.72, 0.31, 0.31, [242, 204, 56], 0.45);
+    } else if (hatType === 'straw') {
+        hFrustum(0.50, 0.58, 0.58, 0.54, 0.28, 0.28, [224, 194, 118]);
+        hFrustum(0.54, 0.28, 0.28, 0.72, 0.24, 0.24, [210, 176, 98]);
+    } else if (hatType === 'mushroom') {
+        hFrustum(0.46, 0.54, 0.54, 0.86, 0.06, 0.06, hatCol, 0.25);
+    } else {
+        // Security-guard / merchant peaked cap
+        hFrustum(0.50, 0.29, 0.29, 0.66, 0.25, 0.25, hatCol);
+        hQuad([-0.24, 0.50, 0.24], [0.24, 0.50, 0.24], [0.20, 0.48, 0.44], [-0.20, 0.48, 0.44], [32, 32, 36]);
+    }
+
+    // Transform local head triangles into world NPC space
+    const xfHead = (v) => {
+        let p = rotX(v, headPitch);
+        p = rotY(p, headYaw);
+        return [p[0], p[1] + headBaseY, p[2]];
+    };
+    for (const ht of headTris) {
+        addTri(xfHead(ht.v0), xfHead(ht.v1), xfHead(ht.v2), ht.col, ht.emissive);
     }
 
     return tris;
@@ -746,14 +859,14 @@ export class PS1Renderer {
 
             // Wooden Sill / Shop Counter
             if (isShop && options.npcStyle) {
-                // Draw 3D PS1 Customer NPC standing BEHIND the shop counter!
-                const npcTris = buildNpcGeometry(options.npcStyle, time, options.npcHappy || 0);
-                const npcRot = -0.25 + Math.sin(time * 0.7) * 0.14;
+                // Draw Half-Life 1 / GoldSrc low-poly Customer NPC standing BEHIND the shop counter!
+                const npcTris = buildNpcGeometry(options.npcStyle, time, options.npcHappy || 0, options.npcTalk || 0);
+                const npcRot = -0.22 + Math.sin(time * 0.65) * 0.12;
                 this.projectAndDrawTris(
                     npcTris, vx, vy, vw, vh,
-                    4.8, vh * 1.18,
-                    vx + vw * 0.71, vy + vh * 0.56,
-                    npcRot, 0.08, -0.05
+                    4.6, vh * 1.18,
+                    vx + vw * 0.71, vy + vh * 0.60,
+                    npcRot, 0.08, -0.08
                 );
             }
 
