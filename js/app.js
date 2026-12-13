@@ -1,7 +1,7 @@
-// POTTERY & POLLEN — All-In-One Unified PS1 Canvas Greenhouse & Storefront
+// POTTERY & POLLEN — Unified PS1 Canvas Greenhouse, Wooden Shelf, Adjacency & Storefront
 import {
     createStarterPlants, crossPlants, getTier, getWeirdnessScore,
-    getPlantValue, SERUMS
+    getPlantValue, PLANT_TYPES, SERUMS
 } from './genetics.js';
 import { PS1Renderer, applyPS1PostProcess } from './ps1renderer.js';
 import { drawPixelText, drawPS1Box, drawPS1Button } from './pixelfont.js';
@@ -9,16 +9,24 @@ import { CozyAudio } from './cozyaudio.js';
 
 const W = 320;
 const H = 520;
-const SAVE_KEY = 'pottery_pollen_ps1_v2';
-const MAX_SHELF = 12;
+const SAVE_KEY = 'pottery_pollen_ps1_v3';
+const COLS = 4;
+const ROWS = 3;
+const MAX_SHELF = COLS * ROWS;
 
-const CUSTOMERS = [
-    { name: 'HERBALIST MABEL', text: 'SEEKING ANY MATURE PLANT',     bonus: 0.25, match: (p) => p.growth >= 0.99 },
-    { name: 'CURIO DEALER',    text: 'WANTS GEN 2+ SPECIMEN (+45%)', bonus: 0.45, match: (p) => p.gen >= 2 },
-    { name: 'NIGHT APOTHECARY',text: 'WANTS GLOWING BLOOM (+60%)',   bonus: 0.60, match: (p) => p.dna.bloomGlow > 0.25 || p.dna.bloomType === 'lantern' || p.dna.bloomType === 'mushroom' },
-    { name: 'THE WATCHER',     text: 'WANTS EYE MUTATION (+80%)',    bonus: 0.80, match: (p) => p.dna.bloomType === 'eye' },
-    { name: 'STARGAZER',       text: 'WANTS ASTRAL/ORBITER (+75%)',  bonus: 0.75, match: (p) => p.dna.orbiter !== 'none' || p.dna.floatingGap > 0.04 },
-    { name: 'ROYAL POTTER',    text: 'WANTS RARE POT SHAPE (+65%)',  bonus: 0.65, match: (p) => ['chalice', 'hex_crystal', 'floating_stone'].includes(p.dna.potShape) }
+const CUSTOMER_ORDERS = [
+    { who: 'CHEF BROM',    req: 'CARNIVORE (+65%)',      bonus: 0.65, match: (p) => !p.dead && p.dna.plantType === 'carnivore' },
+    { who: 'FORGETFUL ED', req: 'SUCCULENT (+55%)',      bonus: 0.55, match: (p) => !p.dead && (p.dna.plantType === 'succulent' || p.dna.droughtResist >= 0.72) },
+    { who: 'BEEKEEPER',    req: 'NECTAR PLANT (+60%)',   bonus: 0.60, match: (p) => !p.dead && p.dna.plantType === 'nectar' },
+    { who: 'CELLAR SAGE',  req: 'MYCELIUM (+65%)',       bonus: 0.65, match: (p) => !p.dead && (p.dna.plantType === 'mycelium' || p.dna.bloomType === 'mushroom') },
+    { who: 'WIND WITCH',   req: 'POLLINATOR (+65%)',     bonus: 0.65, match: (p) => !p.dead && p.dna.plantType === 'pollinator' },
+    { who: 'NIGHT APOTH.', req: 'GLOWING BLOOM (+60%)',  bonus: 0.60, match: (p) => !p.dead && (p.dna.bloomGlow > 0.25 || p.dna.bloomType === 'lantern') },
+    { who: 'THE WATCHER',  req: 'EYE MUTATION (+85%)',   bonus: 0.85, match: (p) => !p.dead && p.dna.bloomType === 'eye' },
+    { who: 'STARGAZER',    req: 'ASTRAL/ORBIT (+80%)',   bonus: 0.80, match: (p) => !p.dead && (p.dna.orbiter !== 'none' || p.dna.floatingGap > 0.04) },
+    { who: 'ROYAL POTTER', req: 'RARE POT (+65%)',       bonus: 0.65, match: (p) => !p.dead && ['chalice', 'hex_crystal', 'floating_stone'].includes(p.dna.potShape) },
+    { who: 'CURIO DEALER', req: 'GEN 2+ MATURE (+45%)',  bonus: 0.45, match: (p) => !p.dead && p.gen >= 2 && p.growth >= 0.99 },
+    { who: 'ODDITY LORD',  req: 'WEIRDNESS 50+ (+75%)',  bonus: 0.75, match: (p) => !p.dead && getWeirdnessScore(p.dna) >= 50 },
+    { who: 'MABEL',        req: 'ANY MATURE (+25%)',     bonus: 0.25, match: (p) => !p.dead && p.growth >= 0.99 }
 ];
 
 class PS1GreenhouseGame {
@@ -29,25 +37,31 @@ class PS1GreenhouseGame {
         this.audio = new CozyAudio();
 
         this.enableDither = true;
-        this.tab = 'bench'; // 'bench' | 'shelf' | 'shop' | 'dna'
+        this.tab = 'bench';        // 'bench' | 'shelf' | 'shop' | 'dna'
+        this.shelfMode = 'inspect';// 'inspect' | 'pickA' | 'pickB' | 'move'
+        this.moveSourceSlot = -1;
+        this.shopPage = 0;
+
         this.plants = [];
         this.selectedId = null;
         this.parentAId = null;
         this.parentBId = null;
-        this.coins = 35;
+        this.coins = 40;
         this.inventory = {
+            bug_food: 2,
             growth_serum: 1,
+            wild_spores: 1,
             fey_pollen: 1,
             ocular_dew: 0,
             astral_elixir: 0,
             prismatic_tonic: 0,
             relic_clay: 0
         };
-        this.selectedCrossSerum = null; // null or serum id
-        this.customer = this.rollCustomer();
+        this.selectedCrossSerum = null;
+        this.orders = [this.rollOrder(), this.rollOrder()];
 
-        this.pendingSeedlings = null; // array of 3 plants when picking
-        this.hitboxes = []; // rebuilt each frame: { x, y, w, h, fn }
+        this.pendingSeedlings = null;
+        this.hitboxes = [];
 
         this.rotY = 0.45;
         this.tiltX = 0.22;
@@ -60,13 +74,17 @@ class PS1GreenhouseGame {
         this.waterDrops = [];
 
         this.loadState();
+        this.orders = [this.rollOrder(), this.rollOrder()];
         this.bindPointer();
         requestAnimationFrame((t) => this.loop(t));
     }
 
-    rollCustomer() {
+    rollOrder(excludeWho = null) {
         const genMax = this.plants.length ? Math.max(...this.plants.map(p => p.gen)) : 0;
-        const pool = genMax < 2 ? CUSTOMERS.slice(0, 3) : CUSTOMERS;
+        let pool = CUSTOMER_ORDERS.filter(o => o.who !== excludeWho);
+        if (genMax < 2) {
+            pool = pool.filter(o => !['THE WATCHER', 'STARGAZER', 'ODDITY LORD'].includes(o.who));
+        }
         return pool[Math.floor(Math.random() * pool.length)];
     }
 
@@ -77,19 +95,70 @@ class PS1GreenhouseGame {
                 const d = JSON.parse(raw);
                 if (Array.isArray(d.plants) && d.plants.length > 0) {
                     this.plants = d.plants;
+                    this.ensureSlots();
                     this.selectedId = d.selectedId || this.plants[0].id;
                     this.parentAId = d.parentAId || this.plants[0].id;
                     this.parentBId = d.parentBId || (this.plants[1] ? this.plants[1].id : this.plants[0].id);
-                    this.coins = typeof d.coins === 'number' ? d.coins : 35;
+                    this.coins = typeof d.coins === 'number' ? d.coins : 40;
                     if (d.inventory) this.inventory = { ...this.inventory, ...d.inventory };
                     return;
                 }
             }
         } catch (_) {}
         this.plants = createStarterPlants();
+        this.ensureSlots();
         this.selectedId = this.plants[0].id;
         this.parentAId = this.plants[0].id;
         this.parentBId = this.plants[1].id;
+    }
+
+    ensureSlots() {
+        const used = new Set();
+        for (const p of this.plants) {
+            if (typeof p.slot !== 'number' || p.slot < 0 || p.slot >= MAX_SHELF || used.has(p.slot)) {
+                for (let s = 0; s < MAX_SHELF; s++) {
+                    if (!used.has(s)) { p.slot = s; break; }
+                }
+            }
+            used.add(p.slot);
+        }
+    }
+
+    findFreeSlot(nearSlot = -1) {
+        const used = new Set(this.plants.map(p => p.slot));
+        if (nearSlot >= 0) {
+            for (const s of this.getAdjacentSlots(nearSlot)) {
+                if (!used.has(s)) return s;
+            }
+        }
+        for (let s = 0; s < MAX_SHELF; s++) if (!used.has(s)) return s;
+        return -1;
+    }
+
+    getPlantAtSlot(slot) {
+        return this.plants.find(p => p.slot === slot) || null;
+    }
+
+    getAdjacentSlots(slot) {
+        const c = slot % COLS, r = Math.floor(slot / COLS);
+        const res = [];
+        if (c > 0) res.push(slot - 1);
+        if (c < COLS - 1) res.push(slot + 1);
+        if (r > 0) res.push(slot - COLS);
+        if (r < ROWS - 1) res.push(slot + COLS);
+        return res;
+    }
+
+    getAdjacencyBonuses(plant) {
+        const neighbors = this.getAdjacentSlots(plant.slot)
+            .map(s => this.getPlantAtSlot(s))
+            .filter(n => n && !n.dead);
+        return {
+            growthBoost: neighbors.some(n => n.dna.plantType === 'mycelium'),
+            attractsFlies: neighbors.some(n => n.dna.plantType === 'nectar'),
+            pollenNeighbor: neighbors.find(n => n.dna.plantType === 'pollinator') || null,
+            neighbors
+        };
     }
 
     saveState() {
@@ -105,21 +174,16 @@ class PS1GreenhouseGame {
         } catch (_) {}
     }
 
-    getPlant(id) {
-        return this.plants.find(p => p.id === id) || this.plants[0];
-    }
-
-    getSelected() {
-        return this.getPlant(this.selectedId);
-    }
+    getPlant(id) { return this.plants.find(p => p.id === id) || this.plants[0]; }
+    getSelected() { return this.getPlant(this.selectedId); }
 
     showToast(msg) {
         this.toast = msg.toUpperCase();
-        this.toastTimer = 2.6;
+        this.toastTimer = 2.8;
     }
 
     // =========================================================================
-    // POINTER / TOUCH HANDLING ON UNIFIED CANVAS
+    // POINTER / TOUCH INPUT
     // =========================================================================
     canvasCoords(e) {
         const r = this.canvas.getBoundingClientRect();
@@ -140,8 +204,6 @@ class PS1GreenhouseGame {
             downX = lastX = pt.x;
             downY = lastY = pt.y;
             this.canvas.setPointerCapture(e.pointerId);
-
-            // Only start 3D stage drag if inside 3D viewport and no modal open
             if (!this.pendingSeedlings && pt.y >= 22 && pt.y <= 246) {
                 draggingStage = true;
                 this.autoSpin = false;
@@ -151,12 +213,9 @@ class PS1GreenhouseGame {
         this.canvas.addEventListener('pointermove', (e) => {
             if (!draggingStage) return;
             const pt = this.canvasCoords(e);
-            const dx = pt.x - lastX;
-            const dy = pt.y - lastY;
-            lastX = pt.x;
-            lastY = pt.y;
-            this.rotY += dx * 0.024;
-            this.tiltX = Math.max(-0.22, Math.min(0.85, this.tiltX + dy * 0.015));
+            this.rotY += (pt.x - lastX) * 0.024;
+            this.tiltX = Math.max(-0.22, Math.min(0.85, this.tiltX + (pt.y - lastY) * 0.015));
+            lastX = pt.x; lastY = pt.y;
         });
 
         const endPointer = (e) => {
@@ -164,7 +223,6 @@ class PS1GreenhouseGame {
             const moved = Math.hypot(pt.x - downX, pt.y - downY);
             draggingStage = false;
             if (moved < 8) {
-                // Click / Tap hit-test (reverse order so top overlays catch first)
                 for (let i = this.hitboxes.length - 1; i >= 0; i--) {
                     const hb = this.hitboxes[i];
                     if (pt.x >= hb.x && pt.x <= hb.x + hb.w && pt.y >= hb.y && pt.y <= hb.y + hb.h) {
@@ -178,37 +236,54 @@ class PS1GreenhouseGame {
         this.canvas.addEventListener('pointercancel', () => { draggingStage = false; });
     }
 
-    addHit(x, y, w, h, fn) {
-        this.hitboxes.push({ x, y, w, h, fn });
-    }
+    addHit(x, y, w, h, fn) { this.hitboxes.push({ x, y, w, h, fn }); }
 
     // =========================================================================
-    // GAME ACTIONS (Water, Growth Serum, Cross, Sell, Buy)
+    // ACTIONS (Care, Feeding, Crossing, Shelf, Storefront)
     // =========================================================================
     waterSelected() {
         const p = this.getSelected();
+        if (p.dead) { this.showToast('PLANT IS DEAD - CLEAR POT'); return; }
         if (this.waterCooldown > 0) return;
-        this.waterCooldown = 1.6;
+        this.waterCooldown = 0.8;
         this.audio.playWater();
         for (let i = 0; i < 10; i++) {
             this.waterDrops.push({
-                x: 135 + Math.random() * 50,
-                y: 80 + Math.random() * 35,
-                vy: 45 + Math.random() * 45,
-                life: 0.75
+                x: 135 + Math.random() * 50, y: 78 + Math.random() * 32,
+                vy: 48 + Math.random() * 45, life: 0.7
             });
         }
-        if (p.growth < 1.0) {
-            p.growth = Math.min(1.0, p.growth + 0.22);
-            this.showToast(p.growth >= 1.0 ? `${p.name} BLOOMED!` : `WATERED! GROWING FASTER`);
+        p.hydration = Math.min(100, (p.hydration ?? 60) + 32);
+        if (p.hydration > (p.dna.overwaterLimit || 92)) {
+            this.showToast('TOO WET! ROOTS ARE ROTTING!');
         } else {
-            this.showToast(`WATERED ${p.name}`);
+            this.showToast(`WATERED! MOISTURE ${Math.round(p.hydration)}%`);
         }
+        this.saveState();
+    }
+
+    feedSelected() {
+        const p = this.getSelected();
+        if (p.dead) return;
+        if (p.dna.plantType !== 'carnivore') {
+            this.showToast('ONLY CARNIVORES EAT FLIES!');
+            return;
+        }
+        if ((this.inventory.bug_food || 0) <= 0) {
+            this.showToast('NO FLIES - BUY OR PLACE NEXT TO NECTAR!');
+            return;
+        }
+        this.inventory.bug_food--;
+        p.hunger = Math.min(100, (p.hunger ?? 50) + 45);
+        p.health = Math.min(100, (p.health ?? 100) + 15);
+        this.audio.playSerum();
+        this.showToast(`CHOMP! FED ${p.name}`);
         this.saveState();
     }
 
     useGrowthSerum() {
         const p = this.getSelected();
+        if (p.dead) return;
         if ((this.inventory.growth_serum || 0) <= 0) {
             this.showToast('NO GROWTH SERUM - BUY IN SHOP');
             return;
@@ -224,9 +299,30 @@ class PS1GreenhouseGame {
         this.saveState();
     }
 
+    clearDeadPlant() {
+        const p = this.getSelected();
+        if (!p.dead) return;
+        if (this.plants.length <= 1) {
+            // Rescue with a fresh basil if somehow all died
+            const fresh = createStarterPlants()[0];
+            fresh.slot = 0;
+            this.plants = [fresh];
+            this.selectedId = fresh.id;
+            this.showToast('CLEARED POT & PLANTED FRESH BASIL');
+        } else {
+            this.plants = this.plants.filter(x => x.id !== p.id);
+            this.selectedId = this.plants[0].id;
+            if (this.parentAId === p.id) this.parentAId = this.plants[0].id;
+            if (this.parentBId === p.id) this.parentBId = this.plants[1] ? this.plants[1].id : this.plants[0].id;
+            this.showToast('COMPOSTED WITHERED PLANT');
+        }
+        this.audio.playClick();
+        this.saveState();
+    }
+
     cycleCrossSerum() {
-        const crossSerums = SERUMS.filter(s => s.kind === 'cross' && (this.inventory[s.id] || 0) > 0);
-        const opts = [null, ...crossSerums.map(s => s.id)];
+        const owned = SERUMS.filter(s => s.kind === 'cross' && (this.inventory[s.id] || 0) > 0);
+        const opts = [null, ...owned.map(s => s.id)];
         const idx = opts.indexOf(this.selectedCrossSerum);
         this.selectedCrossSerum = opts[(idx + 1) % opts.length];
         this.audio.playClick();
@@ -239,10 +335,9 @@ class PS1GreenhouseGame {
         }
         const pA = this.getPlant(this.parentAId);
         const pB = this.getPlant(this.parentBId);
-        if (pA.growth < 0.99 || pB.growth < 0.99) {
-            this.showToast('WAIT FOR PARENTS TO MATURE!');
-            return;
-        }
+        if (pA.dead || pB.dead) { this.showToast('CANNOT CROSS DEAD PLANTS!'); return; }
+        if (pA.growth < 0.99 || pB.growth < 0.99) { this.showToast('WAIT FOR PARENTS TO MATURE!'); return; }
+
         let serum = this.selectedCrossSerum;
         if (serum && (this.inventory[serum] || 0) > 0) {
             this.inventory[serum]--;
@@ -261,43 +356,44 @@ class PS1GreenhouseGame {
     }
 
     pickSeedling(child) {
-        child.growth = 0.08; // Starts as tiny sprout with real cozy growth delay!
-        this.plants.unshift(child);
+        const slot = this.findFreeSlot();
+        if (slot < 0) { this.showToast('SHELF FULL!'); return; }
+        child.slot = slot;
+        child.growth = 0.08;
+        this.plants.push(child);
         this.selectedId = child.id;
         this.pendingSeedlings = null;
         this.autoSpin = true;
         this.tab = 'bench';
         this.audio.playWater();
-        this.showToast(`POTTED ${child.name} - GROWING...`);
+        this.showToast(`POTTED ${child.name} ON SHELF!`);
         this.saveState();
     }
 
-    sellSelected() {
+    sellToOrder(orderIdx) {
         if (this.plants.length <= 2) {
             this.showToast('KEEP AT LEAST 2 PLANTS TO BREED!');
             return;
         }
         const p = this.getSelected();
+        const ord = this.orders[orderIdx];
         const baseVal = getPlantValue(p);
-        const matched = this.customer.match(p);
-        const earned = matched ? Math.round(baseVal * (1 + this.customer.bonus)) : baseVal;
+        const matched = ord.match(p);
+        const earned = matched ? Math.round(baseVal * (1 + ord.bonus)) : baseVal;
 
         this.coins += earned;
         this.plants = this.plants.filter(x => x.id !== p.id);
         this.selectedId = this.plants[0].id;
         if (this.parentAId === p.id) this.parentAId = this.plants[0].id;
         if (this.parentBId === p.id) this.parentBId = this.plants[1] ? this.plants[1].id : this.plants[0].id;
-        this.customer = this.rollCustomer();
+        this.orders[orderIdx] = this.rollOrder(this.orders[1 - orderIdx].who);
         this.audio.playCoin();
-        this.showToast(matched ? `BONUS SALE! +${earned}G` : `SOLD FOR +${earned}G`);
+        this.showToast(matched ? `${ord.who} LOVED IT! +${earned}G` : `SOLD FOR +${earned}G`);
         this.saveState();
     }
 
     buySerum(serum) {
-        if (this.coins < serum.price) {
-            this.showToast('NOT ENOUGH GOLD!');
-            return;
-        }
+        if (this.coins < serum.price) { this.showToast('NOT ENOUGH GOLD!'); return; }
         this.coins -= serum.price;
         this.inventory[serum.id] = (this.inventory[serum.id] || 0) + 1;
         this.audio.playCoin();
@@ -306,26 +402,78 @@ class PS1GreenhouseGame {
     }
 
     // =========================================================================
-    // MAIN LOOP & UNIFIED PS1 CANVAS RENDERING
+    // SIMULATION LOOP (Cozy Intervals: Hydration, Overwater Rot, Hunger, Adjacency!)
     // =========================================================================
     loop(now) {
         const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
         this.lastFrame = now;
         this.time += dt;
 
-        // Real-time cozy growth delay for all sprouting plants!
         for (const p of this.plants) {
-            if (p.growth < 1.0) {
-                const dur = p.growDuration || 14;
-                p.growth = Math.min(1.0, p.growth + dt / dur);
+            if (p.dead) continue;
+            const adj = this.getAdjacencyBonuses(p);
+
+            // 1. Hydration drains over longer cozy intervals (~70s to ~220s depending on droughtResist)
+            const resist = p.dna.droughtResist ?? 0.45;
+            const drainRate = 0.42 + (1.0 - resist) * 0.85; // % per second
+            p.hydration = Math.max(0, (p.hydration ?? 65) - drainRate * dt);
+
+            // 2. Carnivore hunger (slower drain; auto-fed if next to a Nectar plant!)
+            if (p.dna.plantType === 'carnivore') {
+                if (adj.attractsFlies) {
+                    p.hunger = Math.min(100, (p.hunger ?? 80) + 2.4 * dt);
+                } else {
+                    p.hunger = Math.max(0, (p.hunger ?? 80) - 0.65 * dt);
+                }
+            }
+
+            // 3. Health & Death from Drought, Overwatering Rot, or Starvation
+            const overwatered = p.hydration > (p.dna.overwaterLimit || 92);
+            const parched = p.hydration < 10;
+            const starving = p.dna.plantType === 'carnivore' && (p.hunger ?? 80) < 10;
+
+            if (overwatered || parched || starving) {
+                const dmg = overwatered ? 3.8 : (parched ? 2.4 : 2.0);
+                p.health = Math.max(0, (p.health ?? 100) - dmg * dt);
+                if (p.health <= 0) {
+                    p.dead = true;
+                    this.showToast(`${p.name} ${overwatered ? 'ROTTED (OVERWATER)' : (starving ? 'STARVED!' : 'DRIED OUT!')}`);
+                }
+            } else {
+                p.health = Math.min(100, (p.health ?? 100) + 1.5 * dt);
+            }
+
+            // 4. Growth (requires moisture > 14, boosted +60% by adjacent Mycelium!)
+            if (p.growth < 1.0 && p.hydration >= 14 && !overwatered) {
+                const dur = p.growDuration || 16;
+                const mult = adj.growthBoost ? 1.6 : 1.0;
+                p.growth = Math.min(1.0, p.growth + (dt / dur) * mult);
+            }
+
+            // 5. Pollinator Adjacency Bonus: occasionally sprouts a free cross into an adjacent empty slot!
+            if (p.dna.plantType === 'pollinator' && p.growth >= 0.99 && this.plants.length < MAX_SHELF) {
+                p.pollenTimer = (p.pollenTimer || 0) + dt;
+                if (p.pollenTimer > 28) {
+                    p.pollenTimer = 0;
+                    const mate = adj.neighbors.find(n => n.growth >= 0.99);
+                    const freeSlot = this.findFreeSlot(p.slot);
+                    if (mate && freeSlot >= 0) {
+                        const child = crossPlants(p, mate, null);
+                        child.slot = freeSlot;
+                        this.plants.push(child);
+                        this.audio.playCross(child.gen);
+                        this.showToast(`POLLEN DRIFT! ${child.name} SPROUTED!`);
+                        this.saveState();
+                    }
+                }
             }
         }
+
         if (this.waterCooldown > 0) this.waterCooldown -= dt;
         if (this.toastTimer > 0) this.toastTimer -= dt;
         for (let i = this.waterDrops.length - 1; i >= 0; i--) {
             const d = this.waterDrops[i];
-            d.y += d.vy * dt;
-            d.life -= dt;
+            d.y += d.vy * dt; d.life -= dt;
             if (d.life <= 0) this.waterDrops.splice(i, 1);
         }
         if (this.autoSpin && !this.pendingSeedlings) this.rotY += dt * 0.34;
@@ -334,28 +482,24 @@ class PS1GreenhouseGame {
         requestAnimationFrame((t) => this.loop(t));
     }
 
+    // =========================================================================
+    // UNIFIED PS1 CANVAS RENDERER
+    // =========================================================================
     renderFrame() {
         const ctx = this.ctx;
         this.hitboxes = [];
-
-        // Base background
         ctx.fillStyle = '#1b1612';
         ctx.fillRect(0, 0, W, H);
 
-        // 1. TOP PS1 STATUS BAR (y: 0..22)
+        // 1. TOP BAR (y: 0..22)
         drawPS1Box(ctx, 0, 0, W, 22, '#241e19', '#6e5e4d', '#0f0c09');
         drawPixelText(ctx, 'POTTERY & POLLEN', 6, 7, '#e6c982');
-        drawPixelText(ctx, `${this.coins}G`, 224, 7, '#ffd66b', 1, 'right');
+        drawPixelText(ctx, `${this.coins}G`, 226, 7, '#ffd66b', 1, 'right');
 
         drawPS1Button(ctx, 232, 3, 40, 16, 'CRT', { active: this.enableDither });
-        this.addHit(232, 3, 40, 16, () => {
-            this.enableDither = !this.enableDither;
-            this.audio.playClick();
-        });
+        this.addHit(232, 3, 40, 16, () => { this.enableDither = !this.enableDither; this.audio.playClick(); });
         drawPS1Button(ctx, 275, 3, 41, 16, this.audio.muted ? 'OFF' : 'SND', { active: !this.audio.muted });
-        this.addHit(275, 3, 41, 16, () => {
-            this.audio.toggleMute();
-        });
+        this.addHit(275, 3, 41, 16, () => { this.audio.toggleMute(); });
 
         // 2. 3D PS1 VIEWPORT (y: 22..246)
         const sel = this.getSelected();
@@ -363,28 +507,57 @@ class PS1GreenhouseGame {
             isShop: this.tab === 'shop'
         });
 
-        // Water drop particles
+        // Water drops
         ctx.fillStyle = '#8ad8f0';
-        for (const d of this.waterDrops) {
-            ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 4);
+        for (const d of this.waterDrops) ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 4);
+
+        // Buzzing pixel flies if Nectar or Carnivore!
+        if (!sel.dead && (sel.dna.plantType === 'nectar' || (sel.dna.plantType === 'carnivore' && this.getAdjacencyBonuses(sel).attractsFlies))) {
+            for (let i = 0; i < 3; i++) {
+                const fx = 160 + Math.cos(this.time * 3.2 + i * 2.1) * 42;
+                const fy = 110 + Math.sin(this.time * 4.5 + i * 1.7) * 24;
+                ctx.fillStyle = '#181410';
+                ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+                ctx.fillStyle = '#efe7d6';
+                ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 1, 1);
+            }
         }
 
-        // Plant Nameplate Overlay inside 3D stage
+        // Plant Nameplate & Archetype Badge
         const tier = getTier(sel.gen);
-        drawPixelText(ctx, sel.name, 8, 28, '#fff7e0');
-        drawPixelText(ctx, sel.latin, 8, 38, '#cfc4a4');
-        drawPixelText(ctx, `GEN ${sel.gen} ${tier.name}`, W - 8, 28, tier.color, 1, 'right');
-        drawPixelText(ctx, `VAL ${getPlantValue(sel)}G`, W - 8, 38, '#ffd66b', 1, 'right');
+        const ptype = PLANT_TYPES[sel.dna.plantType] || PLANT_TYPES.herb;
+        drawPixelText(ctx, sel.dead ? `${sel.name} (DEAD)` : sel.name, 8, 27, sel.dead ? '#e86a6a' : '#fff7e0');
+        drawPixelText(ctx, `${ptype.label} - ${sel.latin}`, 8, 37, ptype.color);
+        drawPixelText(ctx, `GEN ${sel.gen} ${tier.name}`, W - 8, 27, tier.color, 1, 'right');
+        drawPixelText(ctx, `VAL ${getPlantValue(sel)}G`, W - 8, 37, '#ffd66b', 1, 'right');
 
-        // Growth Delay Progress Bar (if still sprouting!)
-        if (sel.growth < 0.99) {
-            const pct = Math.floor(sel.growth * 100);
-            drawPS1Box(ctx, 74, 222, 172, 18, '#1a1511', '#7d6b56');
-            ctx.fillStyle = '#5eb878';
-            ctx.fillRect(78, 226, Math.floor(164 * sel.growth), 10);
-            drawPixelText(ctx, `GROWING ${pct}%`, 160, 228, '#fff7e0', 1, 'center');
-        } else {
-            drawPixelText(ctx, 'DRAG TO SPIN', W - 8, 234, '#d9ceb4', 1, 'right');
+        // Compact Care Bars at bottom of 3D Stage (Moisture + Food/Growth)
+        if (!sel.dead) {
+            const hyd = Math.round(sel.hydration ?? 65);
+            const lim = sel.dna.overwaterLimit || 92;
+            const hydCol = hyd > lim ? '#ff6b6b' : (hyd < 18 ? '#e6a86a' : '#6ec4e8');
+            const hydLbl = hyd > lim ? 'ROT!' : (hyd < 18 ? 'DRY!' : `H2O ${hyd}%`);
+            drawPS1Box(ctx, 6, 224, 96, 16, '#1a1511', '#6e5e4d');
+            ctx.fillStyle = hydCol;
+            ctx.fillRect(9, 227, Math.floor(90 * (hyd / 100)), 10);
+            drawPixelText(ctx, hydLbl, 54, 229, '#fff7e0', 1, 'center');
+
+            if (sel.dna.plantType === 'carnivore') {
+                const hun = Math.round(sel.hunger ?? 80);
+                drawPS1Box(ctx, 106, 224, 96, 16, '#1a1511', '#6e5e4d');
+                ctx.fillStyle = hun < 20 ? '#ff6b6b' : '#e88b6a';
+                ctx.fillRect(109, 227, Math.floor(90 * (hun / 100)), 10);
+                drawPixelText(ctx, hun < 20 ? 'HUNGRY!' : `FED ${hun}%`, 154, 229, '#fff7e0', 1, 'center');
+            }
+
+            if (sel.growth < 0.99) {
+                const gx = sel.dna.plantType === 'carnivore' ? 206 : 106;
+                const gw = sel.dna.plantType === 'carnivore' ? 108 : 112;
+                drawPS1Box(ctx, gx, 224, gw, 16, '#1a1511', '#6e5e4d');
+                ctx.fillStyle = '#5eb878';
+                ctx.fillRect(gx + 3, 227, Math.floor((gw - 6) * sel.growth), 10);
+                drawPixelText(ctx, `GROW ${Math.floor(sel.growth * 100)}%`, gx + gw / 2, 229, '#fff7e0', 1, 'center');
+            }
         }
 
         // 3. PS1 TAB BAR (y: 246..270)
@@ -399,11 +572,13 @@ class PS1GreenhouseGame {
             drawPS1Button(ctx, tx, 246, 80, 24, t.label, { active: this.tab === t.id });
             this.addHit(tx, 246, 80, 24, () => {
                 this.tab = t.id;
+                if (t.id === 'shelf') this.shelfMode = 'inspect';
+                this.moveSourceSlot = -1;
                 this.audio.playClick();
             });
         });
 
-        // 4. BOTTOM INTERACTIVE PANEL (y: 270..520)
+        // 4. BOTTOM PANEL (y: 270..520)
         drawPS1Box(ctx, 0, 270, W, H - 270, '#221c17', '#5c4e40', '#0f0c09');
 
         if (this.tab === 'bench') this.renderBenchTab(ctx, sel);
@@ -411,179 +586,321 @@ class PS1GreenhouseGame {
         else if (this.tab === 'shop') this.renderShopTab(ctx, sel);
         else if (this.tab === 'dna') this.renderDnaTab(ctx, sel);
 
-        // 5. SEEDLING PICKER OVERLAY (100% Canvas!)
-        if (this.pendingSeedlings) {
-            this.renderSeedlingModal(ctx);
-        }
+        // 5. SEEDLING MODAL
+        if (this.pendingSeedlings) this.renderSeedlingModal(ctx);
 
-        // 6. TOAST BANNER
+        // 6. TOAST
         if (this.toastTimer > 0 && this.toast) {
-            drawPS1Box(ctx, 16, 200, W - 32, 20, '#1e1812', '#e6c982');
-            drawPixelText(ctx, this.toast, W / 2, 207, '#fff6dc', 1, 'center');
+            drawPS1Box(ctx, 12, 198, W - 24, 20, '#1e1812', '#e6c982');
+            drawPixelText(ctx, this.toast, W / 2, 205, '#fff6dc', 1, 'center');
         }
 
-        // 7. UNIFIED FULL-SCREEN PS1 15-BIT BAYER DITHER + SCANLINE PASS!
+        // 7. FULL-SCREEN PS1 BAYER DITHER + SCANLINES
         applyPS1PostProcess(ctx, W, H, this.enableDither);
     }
 
     renderBenchTab(ctx, sel) {
-        // Row 1: Care & Parent Assignment (y: 278..306)
-        const growCount = this.inventory.growth_serum || 0;
-        drawPS1Button(ctx, 8, 278, 72, 26, 'WATER', { bg: '#253f47', hi: '#6ec4e8' });
-        this.addHit(8, 278, 72, 26, () => this.waterSelected());
+        // Row 1: Care Buttons (y: 278..304)
+        if (sel.dead) {
+            drawPS1Button(ctx, 8, 278, W - 16, 26, 'CLEAR WITHERED POT', { bg: '#5c2424', hi: '#e86a6a' });
+            this.addHit(8, 278, W - 16, 26, () => this.clearDeadPlant());
+        } else {
+            drawPS1Button(ctx, 8, 278, 96, 26, 'WATER', { bg: '#253f47', hi: '#6ec4e8' });
+            this.addHit(8, 278, 96, 26, () => this.waterSelected());
 
-        drawPS1Button(ctx, 84, 278, 86, 26, `SERUM X${growCount}`, {
-            bg: '#24402d', hi: '#78d4a2', disabled: growCount <= 0 || sel.growth >= 0.99
-        });
-        this.addHit(84, 278, 86, 26, () => this.useGrowthSerum());
+            if (sel.dna.plantType === 'carnivore') {
+                const bugs = this.inventory.bug_food || 0;
+                drawPS1Button(ctx, 108, 278, 100, 26, `FEED X${bugs}`, { bg: '#4f2929', hi: '#e88b6a', disabled: bugs <= 0 });
+                this.addHit(108, 278, 100, 26, () => this.feedSelected());
+            } else {
+                const adj = this.getAdjacencyBonuses(sel);
+                const bonusTxt = adj.growthBoost ? 'MYCELIUM +SPD' : (adj.attractsFlies ? 'NECTAR FLIES' : 'NO ADJ BONUS');
+                drawPS1Box(ctx, 108, 278, 100, 26, '#1b1612', adj.growthBoost ? '#78d4a2' : '#42382e');
+                drawPixelText(ctx, bonusTxt, 158, 288, adj.growthBoost ? '#78d4a2' : '#857b6a', 1, 'center');
+            }
 
-        drawPS1Button(ctx, 174, 278, 66, 26, 'SET A', { bg: '#2c3d28', hi: '#82bf75', active: sel.id === this.parentAId });
-        this.addHit(174, 278, 66, 26, () => {
-            this.parentAId = sel.id;
-            this.audio.playClick();
-            this.showToast('ASSIGNED PARENT A');
-            this.saveState();
-        });
+            const growCount = this.inventory.growth_serum || 0;
+            drawPS1Button(ctx, 212, 278, 100, 26, `SERUM X${growCount}`, {
+                bg: '#24402d', hi: '#78d4a2', disabled: growCount <= 0 || sel.growth >= 0.99
+            });
+            this.addHit(212, 278, 100, 26, () => this.useGrowthSerum());
+        }
 
-        drawPS1Button(ctx, 244, 278, 68, 26, 'SET B', { bg: '#45283a', hi: '#cf7ea8', active: sel.id === this.parentBId });
-        this.addHit(244, 278, 68, 26, () => {
-            this.parentBId = sel.id;
-            this.audio.playClick();
-            this.showToast('ASSIGNED PARENT B');
-            this.saveState();
-        });
-
-        // Row 2: Crossing Table Box (y: 312..424)
-        drawPS1Box(ctx, 8, 312, W - 16, 114, '#1b1612', '#5c4e40');
-        drawPixelText(ctx, 'CROSS-POLLINATION TABLE', 16, 320, '#e6c982');
+        // Row 2: Crossing Table (tap Parent A or B to pick directly from the Wooden Shelf!)
+        drawPS1Box(ctx, 8, 310, W - 16, 126, '#1b1612', '#5c4e40');
+        drawPixelText(ctx, 'CROSS TABLE (TAP A OR B TO PICK FROM SHELF)', 15, 317, '#e6c982');
 
         const pA = this.getPlant(this.parentAId);
         const pB = this.getPlant(this.parentBId);
 
-        drawPS1Box(ctx, 16, 334, 134, 34, '#241e19', '#82bf75');
-        drawPixelText(ctx, `A: ${pA.name.slice(0, 15)}`, 22, 340, '#a8e09b');
-        drawPixelText(ctx, pA.growth >= 0.99 ? `GEN ${pA.gen} MATURE` : `GROWING ${Math.floor(pA.growth * 100)}%`, 22, 353, pA.growth >= 0.99 ? '#d8ceb4' : '#ff94b2');
+        drawPS1Box(ctx, 15, 330, 136, 40, '#26211a', '#82bf75');
+        drawPixelText(ctx, `A: ${pA.name.slice(0, 14)}`, 21, 336, '#a8e09b');
+        drawPixelText(ctx, pA.dead ? 'DEAD' : (pA.growth >= 0.99 ? `GEN ${pA.gen} READY` : `GROW ${Math.floor(pA.growth * 100)}%`), 21, 348, pA.growth >= 0.99 && !pA.dead ? '#d8ceb4' : '#ff94b2');
+        drawPixelText(ctx, '[CHANGE ON SHELF]', 21, 359, '#82bf75');
+        this.addHit(15, 330, 136, 40, () => {
+            this.tab = 'shelf';
+            this.shelfMode = 'pickA';
+            this.audio.playClick();
+            this.showToast('TAP ANY SHELF POT FOR PARENT A');
+        });
 
-        drawPixelText(ctx, 'X', 160, 347, '#e6c982', 1, 'center');
+        drawPixelText(ctx, 'X', 160, 346, '#e6c982', 1, 'center');
 
-        drawPS1Box(ctx, 170, 334, 134, 34, '#241e19', '#cf7ea8');
-        drawPixelText(ctx, `B: ${pB.name.slice(0, 15)}`, 176, 340, '#f2a2cc');
-        drawPixelText(ctx, pB.growth >= 0.99 ? `GEN ${pB.gen} MATURE` : `GROWING ${Math.floor(pB.growth * 100)}%`, 176, 353, pB.growth >= 0.99 ? '#d8ceb4' : '#ff94b2');
+        drawPS1Box(ctx, 169, 330, 136, 40, '#26211a', '#cf7ea8');
+        drawPixelText(ctx, `B: ${pB.name.slice(0, 14)}`, 175, 336, '#f2a2cc');
+        drawPixelText(ctx, pB.dead ? 'DEAD' : (pB.growth >= 0.99 ? `GEN ${pB.gen} READY` : `GROW ${Math.floor(pB.growth * 100)}%`), 175, 348, pB.growth >= 0.99 && !pB.dead ? '#d8ceb4' : '#ff94b2');
+        drawPixelText(ctx, '[CHANGE ON SHELF]', 175, 359, '#cf7ea8');
+        this.addHit(169, 330, 136, 40, () => {
+            this.tab = 'shelf';
+            this.shelfMode = 'pickB';
+            this.audio.playClick();
+            this.showToast('TAP ANY SHELF POT FOR PARENT B');
+        });
 
-        // Special Fertilizer / Serum Catalyst Selector
+        // Serum Catalyst Selector
         const curSerumObj = SERUMS.find(s => s.id === this.selectedCrossSerum);
         const serumLabel = curSerumObj
             ? `CATALYST: ${curSerumObj.short} (X${this.inventory[curSerumObj.id] || 0})`
-            : 'CATALYST: NONE (TAP TO ADD)';
-        drawPS1Button(ctx, 16, 376, 288, 22, serumLabel, {
+            : 'CATALYST: NONE (TAP TO ADD SERUM)';
+        drawPS1Button(ctx, 15, 378, 290, 22, serumLabel, {
             bg: curSerumObj ? '#332440' : '#26201a',
             hi: curSerumObj ? curSerumObj.color : '#6e5e4d',
             textCol: curSerumObj ? curSerumObj.color : '#bfb49d'
         });
-        this.addHit(16, 376, 288, 22, () => this.cycleCrossSerum());
+        this.addHit(15, 378, 290, 22, () => this.cycleCrossSerum());
 
-        // Hint line
-        drawPixelText(ctx, 'BUY MUTAGEN SERUMS IN THE SHOP!', 160, 406, '#998e7a', 1, 'center');
+        const pTypeInfo = PLANT_TYPES[sel.dna.plantType] || PLANT_TYPES.herb;
+        drawPixelText(ctx, pTypeInfo.bonus, 160, 408, pTypeInfo.color, 1, 'center');
+        drawPixelText(ctx, `DROUGHT RES:${Math.round((sel.dna.droughtResist ?? 0.45) * 100)}%  MAX H2O:${sel.dna.overwaterLimit || 92}%`, 160, 421, '#a79e8c', 1, 'center');
 
-        // Big CROSS POLLINATE Button (y: 434..472)
-        const canCross = pA.growth >= 0.99 && pB.growth >= 0.99 && this.plants.length < MAX_SHELF;
-        drawPS1Button(ctx, 8, 434, W - 16, 36, 'CROSS POLLINATE', {
+        // Big CROSS POLLINATE Button (y: 444..480)
+        const canCross = !pA.dead && !pB.dead && pA.growth >= 0.99 && pB.growth >= 0.99 && this.plants.length < MAX_SHELF;
+        drawPS1Button(ctx, 8, 444, W - 16, 36, 'CROSS POLLINATE', {
             bg: '#8a5919', hi: '#ffd66b', textCol: '#fff7e0', disabled: !canCross
         });
-        this.addHit(8, 434, W - 16, 36, () => this.startCross());
+        this.addHit(8, 444, W - 16, 36, () => this.startCross());
 
-        // Quick Shelf Preview Bar at bottom (y: 478..512)
-        drawPixelText(ctx, `SHELF: ${this.plants.length}/${MAX_SHELF}  -  MAX GEN: ${Math.max(...this.plants.map(p => p.gen))}`, 160, 488, '#a79e8c', 1, 'center');
-        drawPixelText(ctx, 'RARE MUTATIONS ALSO OCCUR NATURALLY!', 160, 502, '#7d7464', 1, 'center');
+        drawPixelText(ctx, 'MOVE PLANTS ON SHELF FOR ADJACENCY BONUSES!', 160, 492, '#998e7a', 1, 'center');
+        drawPixelText(ctx, 'NECTAR FEEDS CARNIVORES - MYCELIUM SPEEDS GROW', 160, 504, '#7d7464', 1, 'center');
     }
 
+    // =========================================================================
+    // ACTUAL PS1 WOODEN GREENHOUSE SHELF (with Parent Picking & Move/Adjacency!)
+    // =========================================================================
     renderShelfTab(ctx) {
-        drawPixelText(ctx, `GREENHOUSE SHELF (${this.plants.length}/${MAX_SHELF}) - TAP TO INSPECT`, 10, 278, '#e6c982');
-        const cols = 4;
-        const cellW = 74, cellH = 72;
-        for (let i = 0; i < MAX_SHELF; i++) {
-            const c = i % cols;
-            const r = Math.floor(i / cols);
-            const x = 8 + c * (cellW + 3);
-            const y = 292 + r * (cellH + 3);
-            const p = this.plants[i];
-            if (!p) {
-                drawPS1Box(ctx, x, y, cellW, cellH, '#191511', '#362d24');
-                drawPixelText(ctx, 'EMPTY', x + cellW / 2, y + 32, '#4d4338', 1, 'center', null);
-                continue;
-            }
-            const isSel = p.id === this.selectedId;
-            drawPS1Box(ctx, x, y, cellW, cellH, isSel ? '#362d21' : '#241e19', isSel ? '#ffd66b' : '#5c4e40');
-            this.renderer.renderInViewport(p, 0.45 + i * 0.4, 0.22, this.time, x + 3, y + 3, cellW - 6, 48, { isThumb: true });
-
-            // Badges
-            drawPixelText(ctx, `G${p.gen}`, x + 5, y + 5, '#ffd66b');
-            if (p.id === this.parentAId) drawPixelText(ctx, 'A', x + cellW - 11, y + 5, '#82bf75');
-            if (p.id === this.parentBId) drawPixelText(ctx, 'B', x + cellW - 11, y + 14, '#f2a2cc');
-
-            // Name or growth bar
-            if (p.growth < 0.99) {
-                ctx.fillStyle = '#14100d';
-                ctx.fillRect(x + 4, y + 55, cellW - 8, 6);
-                ctx.fillStyle = '#5eb878';
-                ctx.fillRect(x + 5, y + 56, Math.floor((cellW - 10) * p.growth), 4);
-            } else {
-                drawPixelText(ctx, p.name.slice(0, 10), x + cellW / 2, y + 56, '#efe7d6', 1, 'center');
-            }
-
-            this.addHit(x, y, cellW, cellH, () => {
-                this.selectedId = p.id;
-                this.autoSpin = true;
-                this.audio.playPotSelect();
-                this.saveState();
+        // Mode buttons along top of shelf (y: 274..294)
+        const modes = [
+            { id: 'inspect', label: 'VIEW' },
+            { id: 'pickA',   label: 'PICK A', col: '#82bf75' },
+            { id: 'pickB',   label: 'PICK B', col: '#cf7ea8' },
+            { id: 'move',    label: 'MOVE',   col: '#ffd66b' }
+        ];
+        modes.forEach((m, i) => {
+            const mx = 8 + i * 77;
+            drawPS1Button(ctx, mx, 274, 74, 20, m.label, {
+                active: this.shelfMode === m.id,
+                hi: m.col || '#7d6b56',
+                textCol: this.shelfMode === m.id ? '#fff7e0' : (m.col || '#d8ceb4')
             });
+            this.addHit(mx, 274, 74, 20, () => {
+                this.shelfMode = m.id;
+                this.moveSourceSlot = -1;
+                this.audio.playClick();
+            });
+        });
+
+        // Draw actual wooden greenhouse bookcase backing & side posts (y: 298..514)
+        ctx.fillStyle = '#1b140f'; // Dark shadowed back of shelf
+        ctx.fillRect(10, 298, W - 20, 214);
+        // Left & Right thick vertical wooden posts
+        ctx.fillStyle = '#5c3c23';
+        ctx.fillRect(4, 298, 8, 216);
+        ctx.fillRect(W - 12, 298, 8, 216);
+        ctx.fillStyle = '#785032';
+        ctx.fillRect(5, 298, 2, 216);
+        ctx.fillRect(W - 11, 298, 2, 216);
+
+        const rowH = 70;
+        const cellW = 72;
+
+        for (let r = 0; r < ROWS; r++) {
+            const plankY = 298 + (r + 1) * rowH - 8;
+            // Under-shelf shadow on back wall
+            ctx.fillStyle = '#120d09';
+            ctx.fillRect(12, 298 + r * rowH, W - 24, 6);
+
+            // Render 4 pots sitting ON this wooden plank
+            for (let c = 0; c < COLS; c++) {
+                const slot = r * COLS + c;
+                const x = 14 + c * (cellW + 2);
+                const y = 300 + r * rowH;
+                const p = this.getPlantAtSlot(slot);
+
+                const isMoveSrc = this.shelfMode === 'move' && this.moveSourceSlot === slot;
+                if (isMoveSrc) {
+                    ctx.fillStyle = 'rgba(255, 214, 107, 0.22)';
+                    ctx.fillRect(x, y, cellW, rowH - 9);
+                }
+
+                if (p) {
+                    const isSel = p.id === this.selectedId;
+                    if (isSel) {
+                        ctx.strokeStyle = '#ffd66b';
+                        ctx.strokeRect(x + 0.5, y + 0.5, cellW - 1, rowH - 10);
+                    }
+                    // Render mini 3D pot sitting right on the wooden shelf!
+                    this.renderer.renderInViewport(p, 0.45 + slot * 0.4, 0.22, this.time, x + 2, y + 2, cellW - 4, 52, { isThumb: true });
+
+                    // Status badges on pot
+                    drawPixelText(ctx, `G${p.gen}`, x + 4, y + 4, '#ffd66b');
+                    if (p.id === this.parentAId) drawPixelText(ctx, 'A', x + cellW - 10, y + 4, '#82bf75');
+                    if (p.id === this.parentBId) drawPixelText(ctx, 'B', x + cellW - 10, y + 13, '#f2a2cc');
+
+                    // Care / Adjacency alert dot
+                    const adj = this.getAdjacencyBonuses(p);
+                    if (p.dead) {
+                        drawPixelText(ctx, 'DEAD', x + cellW / 2, y + 44, '#ff6b6b', 1, 'center');
+                    } else if (p.hydration > (p.dna.overwaterLimit || 92)) {
+                        drawPixelText(ctx, 'ROT!', x + cellW / 2, y + 44, '#ff6b6b', 1, 'center');
+                    } else if (p.hydration < 18) {
+                        drawPixelText(ctx, 'DRY!', x + cellW / 2, y + 44, '#e6a86a', 1, 'center');
+                    } else if (p.dna.plantType === 'carnivore' && (p.hunger ?? 80) < 20) {
+                        drawPixelText(ctx, 'FEED', x + cellW / 2, y + 44, '#e88b6a', 1, 'center');
+                    } else if (adj.growthBoost) {
+                        drawPixelText(ctx, '+SPD', x + 4, y + 44, '#78d4a2');
+                    } else if (p.dna.plantType === 'nectar') {
+                        drawPixelText(ctx, 'FLY', x + 4, y + 44, '#ffd66b');
+                    } else if (p.dna.plantType === 'mycelium') {
+                        drawPixelText(ctx, 'MYC', x + 4, y + 44, '#c98aff');
+                    } else if (p.dna.plantType === 'pollinator') {
+                        drawPixelText(ctx, 'POL', x + 4, y + 44, '#78d4e8');
+                    }
+
+                    // Tiny growth bar on shelf if sprouting
+                    if (!p.dead && p.growth < 0.99) {
+                        ctx.fillStyle = '#120e0a';
+                        ctx.fillRect(x + 6, y + 54, cellW - 12, 4);
+                        ctx.fillStyle = '#5eb878';
+                        ctx.fillRect(x + 7, y + 55, Math.floor((cellW - 14) * p.growth), 2);
+                    }
+                } else if (this.shelfMode === 'move' && this.moveSourceSlot >= 0) {
+                    drawPixelText(ctx, 'PLACE', x + cellW / 2, y + 26, '#ffd66b', 1, 'center');
+                }
+
+                // Hitbox for slot
+                this.addHit(x, y, cellW, rowH - 8, () => this.onShelfSlotTap(slot));
+            }
+
+            // Thick PS1 Wooden Shelf Plank!
+            ctx.fillStyle = '#855a37';
+            ctx.fillRect(10, plankY, W - 20, 2);
+            ctx.fillStyle = '#634025';
+            ctx.fillRect(10, plankY + 2, W - 20, 5);
+            ctx.fillStyle = '#3b2414';
+            ctx.fillRect(10, plankY + 7, W - 20, 2);
         }
     }
 
+    onShelfSlotTap(slot) {
+        const p = this.getPlantAtSlot(slot);
+        if (this.shelfMode === 'move') {
+            if (this.moveSourceSlot < 0) {
+                if (!p) return;
+                this.moveSourceSlot = slot;
+                this.audio.playClick();
+                this.showToast('TAP DESTINATION SLOT');
+            } else {
+                const srcPlant = this.getPlantAtSlot(this.moveSourceSlot);
+                if (srcPlant) {
+                    if (p) p.slot = this.moveSourceSlot;
+                    srcPlant.slot = slot;
+                    this.audio.playPotSelect();
+                    this.showToast('MOVED POT ON SHELF!');
+                    this.saveState();
+                }
+                this.moveSourceSlot = -1;
+            }
+            return;
+        }
+
+        if (!p) return;
+        this.selectedId = p.id;
+        this.autoSpin = true;
+
+        if (this.shelfMode === 'pickA') {
+            this.parentAId = p.id;
+            this.shelfMode = 'inspect';
+            this.tab = 'bench';
+            this.audio.playPotSelect();
+            this.showToast(`PARENT A: ${p.name}`);
+        } else if (this.shelfMode === 'pickB') {
+            this.parentBId = p.id;
+            this.shelfMode = 'inspect';
+            this.tab = 'bench';
+            this.audio.playPotSelect();
+            this.showToast(`PARENT B: ${p.name}`);
+        } else {
+            this.audio.playPotSelect();
+        }
+        this.saveState();
+    }
+
+    // =========================================================================
+    // STOREFRONT TAB (Multiple Customer Orders + 8 Apothecary Items)
+    // =========================================================================
     renderShopTab(ctx, sel) {
-        // Customer Order & Sell Box (y: 276..346)
-        const baseVal = getPlantValue(sel);
-        const matched = this.customer.match(sel);
-        const offer = matched ? Math.round(baseVal * (1 + this.customer.bonus)) : baseVal;
-
-        drawPS1Box(ctx, 8, 276, W - 16, 68, '#1b1612', '#e6c982');
-        drawPixelText(ctx, `CUSTOMER: ${this.customer.name}`, 15, 283, '#ffd66b');
-        drawPixelText(ctx, this.customer.text, 15, 295, matched ? '#78d4a2' : '#d8ceb4');
-
-        const sellLabel = matched
-            ? `SELL ${sel.name.slice(0, 12)} FOR ${offer}G (BONUS!)`
-            : `SELL ${sel.name.slice(0, 13)} FOR ${offer}G`;
-        drawPS1Button(ctx, 15, 310, W - 30, 26, sellLabel, {
-            bg: matched ? '#2c4d32' : '#5c3c1e',
-            hi: matched ? '#78d4a2' : '#e6c982',
-            disabled: this.plants.length <= 2
+        drawPixelText(ctx, 'CUSTOMER ORDERS (TAP TO SELL SELECTED)', 8, 276, '#e6c982');
+        drawPS1Button(ctx, 256, 273, 56, 14, 'NEW', { bg: '#362d24', hi: '#8a7964' });
+        this.addHit(256, 273, 56, 14, () => {
+            this.orders = [this.rollOrder(), this.rollOrder()];
+            this.audio.playClick();
         });
-        this.addHit(15, 310, W - 30, 26, () => this.sellSelected());
 
-        // Apothecary Serums & Special Fertilizers (y: 350..514)
-        drawPixelText(ctx, 'APOTHECARY SERUMS & FERTILIZERS', 10, 352, '#e6c982');
+        const baseVal = getPlantValue(sel);
+        this.orders.forEach((ord, idx) => {
+            const ox = 8 + idx * 154;
+            const oy = 290;
+            const ow = 150, oh = 64;
+            const matched = ord.match(sel);
+            const offer = matched ? Math.round(baseVal * (1 + ord.bonus)) : baseVal;
 
-        SERUMS.forEach((s, idx) => {
+            drawPS1Box(ctx, ox, oy, ow, oh, matched ? '#223827' : '#1b1612', matched ? '#78d4a2' : '#6e5e4d');
+            drawPixelText(ctx, ord.who, ox + 6, oy + 6, '#ffd66b');
+            drawPixelText(ctx, ord.req, ox + 6, oy + 18, matched ? '#78d4a2' : '#d8ceb4');
+            drawPS1Button(ctx, ox + 6, oy + 34, ow - 12, 23, matched ? `SELL ${offer}G!` : `SELL ${offer}G`, {
+                bg: matched ? '#2c5434' : '#4f351c',
+                hi: matched ? '#82e09b' : '#e6c982',
+                disabled: this.plants.length <= 2
+            });
+            this.addHit(ox + 6, oy + 34, ow - 12, 23, () => this.sellToOrder(idx));
+        });
+
+        // Apothecary Shop (2 pages of 4 items so buttons stay chunky & mobile-friendly!)
+        drawPixelText(ctx, 'APOTHECARY SUPPLIES', 8, 362, '#e6c982');
+        drawPS1Button(ctx, 206, 358, 50, 16, 'PG 1', { active: this.shopPage === 0 });
+        this.addHit(206, 358, 50, 16, () => { this.shopPage = 0; this.audio.playClick(); });
+        drawPS1Button(ctx, 260, 358, 52, 16, 'PG 2', { active: this.shopPage === 1 });
+        this.addHit(260, 358, 52, 16, () => { this.shopPage = 1; this.audio.playClick(); });
+
+        const pageItems = SERUMS.slice(this.shopPage * 4, this.shopPage * 4 + 4);
+        pageItems.forEach((s, idx) => {
             const col = idx % 2;
             const row = Math.floor(idx / 2);
             const bx = 8 + col * 154;
-            const by = 365 + row * 48;
-            const bw = 150, bh = 44;
+            const by = 378 + row * 66;
+            const bw = 150, bh = 62;
             const owned = this.inventory[s.id] || 0;
             const canBuy = this.coins >= s.price;
 
             drawPS1Box(ctx, bx, by, bw, bh, canBuy ? '#29221c' : '#1a1613', canBuy ? s.color : '#42382e');
             drawPixelText(ctx, s.name, bx + 6, by + 6, s.color);
-            drawPixelText(ctx, `OWN:${owned}`, bx + bw - 6, by + 6, '#cfc4a4', 1, 'right');
-            drawPixelText(ctx, `${s.price}G`, bx + 6, by + 18, canBuy ? '#ffd66b' : '#7a5252');
-            const shortDesc = s.id === 'growth_serum' ? 'INSTANT MATURE' :
-                              s.id === 'fey_pollen' ? 'GLOW & FIREFLY' :
-                              s.id === 'ocular_dew' ? 'BLINKING EYES' :
-                              s.id === 'astral_elixir' ? 'FLOAT & MOONS' :
-                              s.id === 'prismatic_tonic' ? 'RAINBOW SHIFT' : 'MAGIC POTS';
-            drawPixelText(ctx, shortDesc, bx + bw - 6, by + 18, '#b5aa95', 1, 'right');
-            drawPixelText(ctx, 'TAP TO BUY', bx + bw / 2, by + 31, canBuy ? '#efe7d6' : '#5e5347', 1, 'center');
-
+            drawPixelText(ctx, `X${owned}`, bx + bw - 6, by + 6, '#cfc4a4', 1, 'right');
+            drawPixelText(ctx, s.desc.slice(0, 22), bx + 6, by + 19, '#b5aa95');
+            drawPS1Button(ctx, bx + 6, by + 34, bw - 12, 21, `BUY ${s.price}G`, {
+                bg: canBuy ? '#4a3820' : '#201c18',
+                hi: canBuy ? '#ffd66b' : '#42382e',
+                disabled: !canBuy
+            });
             this.addHit(bx, by, bw, bh, () => this.buySerum(s));
         });
     }
@@ -591,23 +908,21 @@ class PS1GreenhouseGame {
     renderDnaTab(ctx, sel) {
         const d = sel.dna;
         const weird = getWeirdnessScore(d);
-        drawPixelText(ctx, `GENOME: ${sel.name} (W:${weird})`, 10, 278, '#e6c982');
-        const lin = sel.parents ? `${sel.parents[0].slice(0, 12)} X ${sel.parents[1].slice(0, 12)}` : 'HEIRLOOM GEN 0 SPECIMEN';
-        drawPixelText(ctx, lin, 10, 290, '#a79e8c');
+        const pt = PLANT_TYPES[d.plantType] || PLANT_TYPES.herb;
+        drawPixelText(ctx, `${sel.name} (W:${weird})`, 10, 277, '#e6c982');
+        drawPixelText(ctx, `TYPE: ${pt.label} - ${pt.bonus.slice(0, 26)}`, 10, 289, pt.color);
 
         const pairs = [
+            ['DROUGHT', `${Math.round((d.droughtResist ?? 0.45) * 100)}%`],
+            ['MAX H2O', `${d.overwaterLimit || 92}%`],
             ['DEPTH', d.branchDepth],
-            ['BRANCHES', d.branchCount],
             ['SYMMETRY', `${d.symmetry}X`],
             ['SPREAD', d.branchSpread.toFixed(2)],
             ['TWIST', d.branchTwist.toFixed(2)],
             ['CURVE', d.branchCurvature.toFixed(2)],
             ['HEIGHT', d.stemHeight.toFixed(2)],
-            ['THICK', d.stemThickness.toFixed(2)],
-            ['ASYMM', d.asymmetry.toFixed(2)],
             ['FLOAT', d.floatingGap > 0.03 ? d.floatingGap.toFixed(2) : 'NONE'],
             ['LEAF', d.leafType.slice(0, 8)],
-            ['LEAF SZ', d.leafSize.toFixed(2)],
             ['LEAF HUE', `${Math.round(d.leafHue)}`],
             ['VARIEG', `${Math.round(d.variegation * 100)}%`],
             ['BLOOM', d.bloomType.replace('_', ' ').slice(0, 8)],
@@ -617,55 +932,51 @@ class PS1GreenhouseGame {
             ['ORBITER', d.orbiter.replace('_', ' ').slice(0, 8)],
             ['PULSE', `${Math.round(d.breathPulse * 100)}%`],
             ['POT', d.potShape.replace('_', ' ').slice(0, 8)],
-            ['POT HUE', `${Math.round(d.potHue)}`]
+            ['HEALTH', `${Math.round(sel.health ?? 100)}%`]
         ];
 
         pairs.forEach(([k, v], idx) => {
             const col = idx % 2;
             const row = Math.floor(idx / 2);
             const x = 8 + col * 154;
-            const y = 304 + row * 19;
-            drawPS1Box(ctx, x, y, 150, 17, '#1b1612', '#42382e');
-            drawPixelText(ctx, k, x + 5, y + 5, '#998e7a');
-            drawPixelText(ctx, String(v), x + 145, y + 5, '#efe7d6', 1, 'right');
+            const y = 304 + row * 20;
+            drawPS1Box(ctx, x, y, 150, 18, '#1b1612', '#42382e');
+            drawPixelText(ctx, k, x + 5, y + 6, '#998e7a');
+            drawPixelText(ctx, String(v), x + 145, y + 6, '#efe7d6', 1, 'right');
         });
     }
 
     renderSeedlingModal(ctx) {
-        // Darken background
-        ctx.fillStyle = 'rgba(12, 9, 7, 0.82)';
+        ctx.fillStyle = 'rgba(12, 9, 7, 0.84)';
         ctx.fillRect(0, 0, W, H);
-
-        drawPS1Box(ctx, 10, 118, W - 20, 260, '#241e19', '#e6c982', '#0d0a08');
+        drawPS1Box(ctx, 10, 114, W - 20, 272, '#241e19', '#e6c982', '#0d0a08');
         const newGen = this.pendingSeedlings[0].gen;
-        drawPixelText(ctx, `GEN ${newGen} SEEDLINGS SPROUTED!`, W / 2, 130, '#ffd66b', 1, 'center');
-        drawPixelText(ctx, 'TAP ONE TO POT ON YOUR SHELF', W / 2, 144, '#cfc4a4', 1, 'center');
+        drawPixelText(ctx, `GEN ${newGen} SEEDLINGS SPROUTED!`, W / 2, 126, '#ffd66b', 1, 'center');
+        drawPixelText(ctx, 'TAP ONE TO POT ON YOUR SHELF', W / 2, 139, '#cfc4a4', 1, 'center');
 
         this.pendingSeedlings.forEach((child, i) => {
-            const cw = 92, ch = 166;
+            const cw = 92, ch = 176;
             const cx = 18 + i * 96;
-            const cy = 162;
+            const cy = 156;
             const tier = getTier(child.gen);
+            const pt = PLANT_TYPES[child.dna.plantType] || PLANT_TYPES.herb;
 
             drawPS1Box(ctx, cx, cy, cw, ch, '#1b1612', tier.color);
-            // Preview fully grown so player can pick their favorite!
             this.renderer.renderInViewport(
                 { ...child, growth: 1.0 }, this.time * 0.9 + i, 0.24, this.time,
                 cx + 4, cy + 4, cw - 8, 96, { isThumb: true }
             );
             drawPixelText(ctx, child.name.split(' ')[0].slice(0, 12), cx + cw / 2, cy + 106, tier.color, 1, 'center');
             drawPixelText(ctx, (child.name.split(' ')[1] || '').slice(0, 12), cx + cw / 2, cy + 117, '#fff7e0', 1, 'center');
-            drawPixelText(ctx, child.dna.bloomType.replace('_', ' ').slice(0, 12), cx + cw / 2, cy + 132, '#bfb49d', 1, 'center');
-            drawPixelText(ctx, `W:${getWeirdnessScore(child.dna)}`, cx + cw / 2, cy + 146, '#ffd66b', 1, 'center');
+            drawPixelText(ctx, pt.label, cx + cw / 2, cy + 132, pt.color, 1, 'center');
+            drawPixelText(ctx, child.dna.bloomType.replace('_', ' ').slice(0, 12), cx + cw / 2, cy + 144, '#bfb49d', 1, 'center');
+            drawPixelText(ctx, `W:${getWeirdnessScore(child.dna)}`, cx + cw / 2, cy + 157, '#ffd66b', 1, 'center');
 
             this.addHit(cx, cy, cw, ch, () => this.pickSeedling(child));
         });
 
-        drawPS1Button(ctx, 100, 342, 120, 24, 'CANCEL', { bg: '#472525', hi: '#a85252' });
-        this.addHit(100, 342, 120, 24, () => {
-            this.pendingSeedlings = null;
-            this.audio.playClick();
-        });
+        drawPS1Button(ctx, 100, 348, 120, 24, 'CANCEL', { bg: '#472525', hi: '#a85252' });
+        this.addHit(100, 348, 120, 24, () => { this.pendingSeedlings = null; this.audio.playClick(); });
     }
 }
 

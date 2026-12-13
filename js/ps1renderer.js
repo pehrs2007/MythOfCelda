@@ -78,7 +78,10 @@ export function buildPlantGeometry(plant, time = 0) {
     const potLight = dna.potShape === 'floating_stone' ? 34 : (dna.potShape === 'hex_crystal' ? 52 : 44);
     const potCol = hslToRgb(dna.potHue + chroma * 0.25, potSat, potLight);
     const rimCol = hslToRgb(dna.potRimHue + chroma * 0.4, potSat + 10, potLight + 10);
-    const soilCol = dna.gen >= 8 ? hslToRgb((dna.potHue + 180) % 360, 45, 22) : [62, 43, 30];
+    const hyd = plant.hydration ?? 65;
+    const soilCol = hyd < 18 ? [125, 102, 76] :
+                    (hyd > (dna.overwaterLimit || 92) ? [32, 42, 54] :
+                    (dna.gen >= 8 ? hslToRgb((dna.potHue + 180) % 360, 45, 22) : [62, 43, 30]));
     const potEmissive = dna.potShape === 'hex_crystal' ? 0.35 : (dna.potShape === 'floating_stone' ? 0.2 : 0);
 
     // Profile: [y, radius]
@@ -123,23 +126,24 @@ export function buildPlantGeometry(plant, time = 0) {
     // -------------------------------------------------------------------------
     // 2. HELPERS FOR LEAVES & BLOOMS
     // -------------------------------------------------------------------------
-    const leafColMain = hslToRgb(dna.leafHue + chroma, dna.leafSat, dna.leafLight);
-    const leafColTip  = hslToRgb(
+    const isDead = !!plant.dead;
+    const leafColMain = isDead ? [112, 92, 68] : hslToRgb(dna.leafHue + chroma, dna.leafSat, dna.leafLight);
+    const leafColTip  = isDead ? [92, 74, 54] : hslToRgb(
         dna.leafHue + chroma + dna.variegation * 75,
         Math.min(98, dna.leafSat + dna.variegation * 22),
         Math.min(82, dna.leafLight + dna.variegation * 24)
     );
-    const stemCol = hslToRgb(
+    const stemCol = isDead ? [84, 68, 52] : hslToRgb(
         dna.gen < 3 ? (dna.leafHue - 18) : (dna.leafHue + 20 + chroma * 0.5),
         Math.max(25, dna.leafSat - 14),
         Math.max(24, dna.leafLight - 10)
     );
-    const bloomCol = hslToRgb(dna.bloomHue + chroma * 1.3, dna.gen < 2 ? 68 : 88, dna.gen < 2 ? 66 : 62);
-    const bloomCoreCol = hslToRgb((dna.bloomHue + 45 + chroma) % 360, 92, 76);
+    const bloomCol = isDead ? [96, 80, 62] : hslToRgb(dna.bloomHue + chroma * 1.3, dna.gen < 2 ? 68 : 88, dna.gen < 2 ? 66 : 62);
+    const bloomCoreCol = isDead ? [78, 66, 52] : hslToRgb((dna.bloomHue + 45 + chroma) % 360, 92, 76);
 
-    const pulse = 1.0 + Math.sin(time * 2.8) * dna.breathPulse;
-    const swayX = Math.sin(time * dna.swaySpeed) * dna.swayAmp;
-    const swayZ = Math.cos(time * dna.swaySpeed * 0.8) * dna.swayAmp * 0.7;
+    const pulse = isDead ? 1.0 : (1.0 + Math.sin(time * 2.8) * dna.breathPulse);
+    const swayX = isDead ? 0 : Math.sin(time * dna.swaySpeed) * dna.swayAmp;
+    const swayZ = isDead ? 0 : Math.cos(time * dna.swaySpeed * 0.8) * dna.swayAmp * 0.7;
 
     const addLeaf = (origin, yaw, pitch, scale) => {
         const s = scale * dna.leafSize * growth * pulse;
@@ -296,6 +300,35 @@ export function buildPlantGeometry(plant, time = 0) {
                 addTri(center, side1, tip, bloomCol, 0.75);
                 addTri(center, tip, side2, bloomCoreCol, 0.85);
             }
+        } else if (dna.bloomType === 'flytrap') {
+            // 3D Carnivorous hinged jaw trap with crimson inner mouth & white teeth!
+            const chomp = isDead ? 0.1 : (0.28 + Math.max(0, Math.sin(time * 3.1 + center[0] * 2)) * 0.55);
+            const jawCol = leafColMain;
+            const mouthCol = isDead ? [85, 58, 52] : bloomCol;
+            const toothCol = [240, 234, 218];
+            for (const side of [-1, 1]) {
+                const ang = side * chomp;
+                const xfJ = (v) => vAdd(center, rotZ(v, ang));
+                const p0 = xfJ([0, 0, -s * 0.45]);
+                const p1 = xfJ([0, 0, s * 0.45]);
+                const p2 = xfJ([side * s * 0.55, s * 0.95, s * 0.38]);
+                const p3 = xfJ([side * s * 0.55, s * 0.95, -s * 0.38]);
+                addQuad(p0, p1, p2, p3, jawCol, 0.05);
+                // Crimson interior
+                const m2 = xfJ([side * s * 0.46, s * 0.88, s * 0.32]);
+                const m3 = xfJ([side * s * 0.46, s * 0.88, -s * 0.32]);
+                addQuad(p1, p0, m3, m2, mouthCol, 0.2);
+                // Little jagged teeth along rim
+                for (let t = -1; t <= 1; t++) {
+                    const tz = t * s * 0.22;
+                    addTri(
+                        xfJ([side * s * 0.52, s * 0.92, tz - s * 0.08]),
+                        xfJ([side * s * 0.52, s * 0.92, tz + s * 0.08]),
+                        xfJ([side * s * 0.24, s * 1.12, tz]),
+                        toothCol, 0.25
+                    );
+                }
+            }
         }
     };
 
@@ -332,7 +365,7 @@ export function buildPlantGeometry(plant, time = 0) {
             const t = (s + 1) / segs;
             const bend = [
                 curDir[0] + swayX * (1.2 - depth * 0.2) + (rng() - 0.5) * dna.asymmetry * 0.45,
-                curDir[1] + dna.branchCurvature * 0.35,
+                curDir[1] + (isDead ? -0.55 : dna.branchCurvature * 0.35),
                 curDir[2] + swayZ * (1.2 - depth * 0.2) + (rng() - 0.5) * dna.asymmetry * 0.45
             ];
             curDir = vNorm(rotY(bend, dna.branchTwist * 0.38));
