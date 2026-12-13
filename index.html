@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#232238" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Myth of Celda — Retro Action RPG</title>
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+    <div id="handheld">
+        <!-- Top Bezel -->
+        <div class="bezel">
+            <div class="bezel-header">
+                <div class="power-led"><span class="led-dot"></span>POWER</div>
+                <div class="brand-title">MYTH OF CELDA</div>
+                <button id="btn-mute" class="mini-icon-btn" title="Toggle Sound">🔊</button>
+            </div>
+
+            <!-- Game Screen Viewport -->
+            <div class="screen-wrap">
+                <canvas id="game-canvas" width="256" height="224"></canvas>
+
+                <!-- Top In-Game HUD -->
+                <div id="hud">
+                    <div class="hud-left">
+                        <div id="hud-hearts" class="hud-hearts"></div>
+                        <div class="hud-xp-row">
+                            <span id="hud-lvl">LV 1</span>
+                            <div class="xp-bar"><div id="hud-xp-fill"></div></div>
+                            <span id="hud-sp-badge" class="sp-badge hidden">+SP</span>
+                        </div>
+                    </div>
+                    <div class="hud-right">
+                        <div class="hud-stat" title="Rubies">💎 <span id="hud-rubies">0</span></div>
+                        <div class="hud-stat" title="Potions (SELECT)">🧪 <span id="hud-potions">2</span></div>
+                        <div id="hud-zone" class="hud-zone">Oakhaven</div>
+                    </div>
+                </div>
+
+                <!-- Floating Toast / Loot Notification -->
+                <div id="toast-bar" class="toast-bar hidden"></div>
+
+                <!-- Interact Prompt -->
+                <div id="interact-prompt" class="interact-prompt hidden">Press A</div>
+
+                <!-- Dialogue / NPC Overlay -->
+                <div id="modal-dialogue" class="screen-modal hidden">
+                    <div class="modal-card dialogue-card">
+                        <div class="npc-header">
+                            <span id="dlg-name" class="npc-name">Elder Aldric</span>
+                            <span id="dlg-role" class="npc-role">Village Elder</span>
+                        </div>
+                        <p id="dlg-text" class="dlg-text"></p>
+                        <div id="dlg-actions" class="dlg-actions"></div>
+                    </div>
+                </div>
+
+                <!-- Shop / Trade Overlay -->
+                <div id="modal-shop" class="screen-modal hidden">
+                    <div class="modal-card">
+                        <div class="modal-top">
+                            <span id="shop-title">Merchant</span>
+                            <span class="shop-rubies">💎 <span id="shop-ruby-count">0</span></span>
+                            <button class="close-x" data-close="modal-shop">✕</button>
+                        </div>
+                        <div class="tab-bar">
+                            <button class="tab-btn active" data-shoptab="buy">Buy</button>
+                            <button class="tab-btn" data-shoptab="sell">Sell Gear</button>
+                        </div>
+                        <div id="shop-content" class="modal-scroll"></div>
+                    </div>
+                </div>
+
+                <!-- Borderlands-Style Loot Card Popup -->
+                <div id="modal-loot" class="screen-modal hidden">
+                    <div id="loot-card-box" class="modal-card loot-card"></div>
+                </div>
+
+                <!-- START Menu (Gear / Skills / Quests / Map) -->
+                <div id="modal-menu" class="screen-modal hidden">
+                    <div class="modal-card menu-card">
+                        <div class="modal-top">
+                            <span>ADVENTURER MENU</span>
+                            <button class="close-x" data-close="modal-menu">✕</button>
+                        </div>
+                        <div class="tab-bar">
+                            <button class="tab-btn active" data-menutab="gear">Gear</button>
+                            <button class="tab-btn" data-menutab="skills">Skills</button>
+                            <button class="tab-btn" data-menutab="quests">Quests</button>
+                            <button class="tab-btn" data-menutab="map">Map</button>
+                        </div>
+                        <div id="menu-content" class="modal-scroll"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Boy Style Tactile Controls -->
+        <div class="controls-deck">
+            <div class="controls-main">
+                <!-- Cross D-Pad -->
+                <div class="dpad" id="dpad" aria-label="Directional Pad">
+                    <div class="dpad-btn dpad-up" data-dir="up">▲</div>
+                    <div class="dpad-btn dpad-right" data-dir="right">▶</div>
+                    <div class="dpad-btn dpad-down" data-dir="down">▼</div>
+                    <div class="dpad-btn dpad-left" data-dir="left">◀</div>
+                    <div class="dpad-center"></div>
+                </div>
+
+                <!-- A / B Action Buttons -->
+                <div class="ab-cluster">
+                    <div class="ab-col ab-b-col">
+                        <button id="btn-b" class="gb-round-btn btn-b" aria-label="B Special">B</button>
+                        <span class="btn-sub">MAGIC</span>
+                    </div>
+                    <div class="ab-col ab-a-col">
+                        <button id="btn-a" class="gb-round-btn btn-a" aria-label="A Attack">A</button>
+                        <span class="btn-sub">ACT/ATK</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SELECT / START Pill Buttons -->
+            <div class="meta-buttons">
+                <div class="pill-wrap">
+                    <button id="btn-select" class="gb-pill-btn">SELECT</button>
+                    <span class="pill-hint">POTION</span>
+                </div>
+                <div class="pill-wrap">
+                    <button id="btn-start" class="gb-pill-btn">START</button>
+                    <span class="pill-hint">MENU</span>
+                </div>
+            </div>
+
+            <div class="desktop-hint">
+                Keyboard: WASD/Arrows • Space/J = A • K/Shift = B • Q = Potion • Enter/I = Menu
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/game.js"></script>
+</body>
+</html>

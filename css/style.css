@@ -1,0 +1,520 @@
+/* MythOfCelda — Mobile-First Game Boy Handheld & Borderlands Loot Styling */
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(circle at top, #1b1a2e, #0e0d18);
+    font-family: 'Courier New', Consolas, monospace;
+    color: #f4f1de;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Handheld Shell */
+#handheld {
+    width: 100%;
+    max-width: 460px;
+    height: 100dvh;
+    max-height: 860px;
+    background: linear-gradient(165deg, #3c3a63 0%, #2a2847 55%, #1e1c36 100%);
+    border-radius: 22px 22px 46px 22px;
+    padding: 12px 14px 14px;
+    box-shadow:
+        inset 0 2px 4px rgba(255,255,255,0.18),
+        inset 0 -6px 12px rgba(0,0,0,0.45),
+        0 18px 45px rgba(0,0,0,0.65);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+@media (max-width: 480px) {
+    #handheld {
+        border-radius: 0;
+        max-height: 100dvh;
+        padding: 8px 10px env(safe-area-inset-bottom, 10px);
+    }
+}
+
+/* Screen Bezel */
+.bezel {
+    background: #171624;
+    border-radius: 14px 14px 28px 14px;
+    padding: 8px 10px 10px;
+    box-shadow: inset 0 3px 8px rgba(0,0,0,0.75);
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.bezel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: #8d99ae;
+}
+
+.power-led {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: bold;
+}
+
+.led-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff4757;
+    box-shadow: 0 0 8px #ff4757;
+}
+
+.brand-title {
+    font-weight: bold;
+    color: #f2cc38;
+    text-shadow: 0 0 6px rgba(242,204,56,0.35);
+}
+
+.mini-icon-btn {
+    background: #28253d;
+    border: 1px solid #49466a;
+    color: #f4f1de;
+    border-radius: 6px;
+    font-size: 11px;
+    padding: 2px 6px;
+    cursor: pointer;
+}
+
+/* Canvas Viewport */
+.screen-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 220px;
+    background: #0c0b12;
+    border: 2px solid #09080f;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#game-canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+}
+
+/* In-Game HUD */
+#hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 5px 7px;
+    background: linear-gradient(180deg, rgba(14,12,24,0.88) 0%, rgba(14,12,24,0.45) 85%, transparent 100%);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    font-size: 11px;
+    z-index: 4;
+}
+
+.hud-left { display: flex; flex-direction: column; gap: 3px; }
+.hud-hearts { font-size: 12px; letter-spacing: 1px; line-height: 1; text-shadow: 0 1px 2px #000; }
+.hud-xp-row { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: bold; }
+.xp-bar { width: 64px; height: 6px; background: #26233a; border: 1px solid #59537d; border-radius: 3px; overflow: hidden; }
+#hud-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4ea8ff, #70e1ff); transition: width 0.2s; }
+.sp-badge { background: #f2cc38; color: #141013; padding: 0 4px; border-radius: 3px; font-size: 9px; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+.hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.hud-stat { font-weight: bold; text-shadow: 0 1px 2px #000; }
+.hud-zone { font-size: 9px; color: #f2cc38; text-transform: uppercase; letter-spacing: 0.8px; }
+
+/* Toast & Interact */
+.toast-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 16, 28, 0.94);
+    border: 1.5px solid #f2cc38;
+    color: #f4f1de;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+    max-width: 92%;
+    z-index: 8;
+    pointer-events: none;
+}
+
+.interact-prompt {
+    position: absolute;
+    bottom: 34px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 16, 28, 0.88);
+    border: 1px solid #5ee370;
+    color: #5ee370;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: bold;
+    z-index: 6;
+    pointer-events: none;
+}
+
+/* Modals inside screen */
+.screen-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 8, 18, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    z-index: 20;
+}
+
+.hidden { display: none !important; }
+
+.modal-card {
+    width: 100%;
+    max-height: 100%;
+    background: #1d1a2f;
+    border: 2px solid #8d99ae;
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.75);
+    font-size: 11px;
+}
+
+.menu-card { height: 100%; }
+
+.modal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+    color: #f2cc38;
+    border-bottom: 1px solid #393456;
+    padding-bottom: 4px;
+}
+
+.close-x {
+    background: #c93838;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    width: 22px;
+    height: 22px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.tab-bar {
+    display: flex;
+    gap: 4px;
+}
+
+.tab-btn {
+    flex: 1;
+    background: #2b2742;
+    color: #b8c4d4;
+    border: 1px solid #48426b;
+    border-radius: 5px;
+    padding: 5px 4px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.tab-btn.active {
+    background: #f2cc38;
+    color: #141013;
+    border-color: #f2cc38;
+}
+
+.modal-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+    touch-action: pan-y;
+}
+
+/* Dialogue */
+.dialogue-card { margin-top: auto; border-color: #f2cc38; }
+.npc-header { display: flex; justify-content: space-between; align-items: center; }
+.npc-name { font-weight: bold; color: #f2cc38; font-size: 12px; }
+.npc-role { font-size: 10px; color: #70c1e8; text-transform: uppercase; }
+.dlg-text { margin: 2px 0 4px; line-height: 1.35; color: #f4f1de; font-size: 11px; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.action-btn {
+    background: #2b7a5b;
+    color: #fff;
+    border: 1px solid #5ee370;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.action-btn.secondary { background: #3b365a; border-color: #7c75a8; }
+.action-btn.gold { background: #b57b18; border-color: #f2cc38; }
+.action-btn.danger { background: #8f2424; border-color: #ff6b6b; }
+.action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Borderlands Loot Card */
+.loot-card { border-width: 2.5px; }
+.loot-rarity-banner {
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.loot-title { font-size: 13px; font-weight: bold; margin: 2px 0; }
+.loot-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: #141122;
+    padding: 5px;
+    border-radius: 5px;
+    font-size: 11px;
+}
+.quirk-pill {
+    background: rgba(196, 113, 255, 0.16);
+    border-left: 3px solid #c471ff;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+}
+.quirk-pill strong { color: #ffae2b; }
+.loot-flavor { font-style: italic; color: #8d99ae; font-size: 10px; }
+
+/* Gear & Skill List Items */
+.item-row {
+    background: #26223d;
+    border-left: 3px solid #8d99ae;
+    border-radius: 5px;
+    padding: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+.item-row-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.item-row-name { font-weight: bold; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-row-sub { font-size: 9px; color: #b8c4d4; }
+
+.skill-branch-title {
+    font-size: 10px;
+    font-weight: bold;
+    color: #f2cc38;
+    text-transform: uppercase;
+    margin-top: 4px;
+}
+.skill-node {
+    background: #26223d;
+    border: 1px solid #48426b;
+    border-radius: 6px;
+    padding: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+.skill-node.unlocked { border-color: #5ee370; background: #21343a; }
+
+/* Minimap Canvas inside Menu */
+#minimap-canvas {
+    width: 100%;
+    max-width: 196px;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+    border: 2px solid #59537d;
+    border-radius: 6px;
+    align-self: center;
+    background: #101018;
+}
+
+/* =========================================================
+   GAME BOY CONTROLS DECK
+   ========================================================= */
+.controls-deck {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 4px 2px;
+}
+
+.controls-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+}
+
+/* Cross D-Pad */
+.dpad {
+    position: relative;
+    width: 126px;
+    height: 126px;
+    flex-shrink: 0;
+}
+
+.dpad-btn {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(180deg, #2d2c3a, #191822);
+    border: 2px solid #100f16;
+    color: #6c6a82;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    box-shadow: 0 4px 0 #0d0c14;
+    cursor: pointer;
+}
+
+.dpad-btn.active {
+    background: #474563;
+    color: #f2cc38;
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #0d0c14;
+}
+
+.dpad-up    { top: 0; left: 41px; border-radius: 8px 8px 0 0; }
+.dpad-down  { bottom: 0; left: 41px; border-radius: 0 0 8px 8px; }
+.dpad-left  { top: 41px; left: 0; border-radius: 8px 0 0 8px; }
+.dpad-right { top: 41px; right: 0; border-radius: 0 8px 8px 0; }
+.dpad-center {
+    position: absolute;
+    top: 41px;
+    left: 41px;
+    width: 44px;
+    height: 44px;
+    background: #201f2b;
+    pointer-events: none;
+}
+
+/* A & B Round Buttons */
+.ab-cluster {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transform: rotate(-12deg);
+    margin-right: 4px;
+}
+
+.ab-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.ab-b-col { margin-top: 22px; }
+
+.gb-round-btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 2px solid #4a1228;
+    background: radial-gradient(circle at 32% 30%, #e04372, #9b1b44 70%, #6b102c);
+    color: #f4f1de;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    box-shadow: 0 5px 0 #380b1b, 0 8px 14px rgba(0,0,0,0.45);
+    cursor: pointer;
+}
+
+.gb-round-btn:active, .gb-round-btn.active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #380b1b;
+    filter: brightness(1.15);
+}
+
+.btn-sub {
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #9da4be;
+}
+
+/* SELECT & START */
+.meta-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+}
+
+.pill-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+.gb-pill-btn {
+    background: linear-gradient(180deg, #4b496b, #2c2a42);
+    border: 1.5px solid #161524;
+    border-radius: 14px;
+    color: #d8dee9;
+    padding: 5px 16px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    box-shadow: 0 3px 0 #12111d;
+    cursor: pointer;
+}
+
+.gb-pill-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #12111d; }
+.pill-hint { font-size: 8px; color: #8d99ae; letter-spacing: 1px; }
+
+.desktop-hint {
+    text-align: center;
+    font-size: 9px;
+    color: #7c7a99;
+    margin-top: -2px;
+}
+@media (hover: none) and (pointer: coarse) {
+    .desktop-hint { display: none; }
+}

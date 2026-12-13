@@ -1,0 +1,718 @@
+﻿{
+    "project":  "MythOfCelda",
+    "tileSize":  16,
+    "style":  "16x16 Medieval Fantasy Pixel Art",
+    "palette":  {
+                    ".":  "",
+                    "K":  "#141013",
+                    "W":  "#F4F1DE",
+                    "Y":  "#F2CC38",
+                    "O":  "#D9822B",
+                    "R":  "#C93838",
+                    "r":  "#7A1C1C",
+                    "P":  "#F2C6A0",
+                    "p":  "#C98A63",
+                    "G":  "#4E9A47",
+                    "g":  "#2D6A35",
+                    "l":  "#7BC950",
+                    "T":  "#2B7A5B",
+                    "t":  "#184D3A",
+                    "B":  "#8C5A32",
+                    "b":  "#59361C",
+                    "d":  "#C49A6C",
+                    "e":  "#9E7549",
+                    "S":  "#8D99AE",
+                    "s":  "#5C677D",
+                    "c":  "#333A4A",
+                    "C":  "#B8C4D4",
+                    "U":  "#2E7CC9",
+                    "u":  "#1D4E89",
+                    "a":  "#70C1E8",
+                    "V":  "#7B4B94",
+                    "v":  "#4B2863",
+                    "F":  "#FF6B35",
+                    "f":  "#FFD166"
+                },
+    "sheets":  {
+                   "overworld":  {
+                                     "file":  "assets/tilesets/overworld.png",
+                                     "columns":  4,
+                                     "tiles":  [
+                                                   {
+                                                       "name":  "grass_plain",
+                                                       "index":  0,
+                                                       "col":  0,
+                                                       "row":  0,
+                                                       "x":  0,
+                                                       "y":  0,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "grass_flowers",
+                                                       "index":  1,
+                                                       "col":  1,
+                                                       "row":  0,
+                                                       "x":  16,
+                                                       "y":  0,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "dirt_path",
+                                                       "index":  2,
+                                                       "col":  2,
+                                                       "row":  0,
+                                                       "x":  32,
+                                                       "y":  0,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "cobblestone",
+                                                       "index":  3,
+                                                       "col":  3,
+                                                       "row":  0,
+                                                       "x":  48,
+                                                       "y":  0,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "water_1",
+                                                       "index":  4,
+                                                       "col":  0,
+                                                       "row":  1,
+                                                       "x":  0,
+                                                       "y":  16,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "water_2",
+                                                       "index":  5,
+                                                       "col":  1,
+                                                       "row":  1,
+                                                       "x":  16,
+                                                       "y":  16,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "bridge_h",
+                                                       "index":  6,
+                                                       "col":  2,
+                                                       "row":  1,
+                                                       "x":  32,
+                                                       "y":  16,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "tree_oak",
+                                                       "index":  7,
+                                                       "col":  3,
+                                                       "row":  1,
+                                                       "x":  48,
+                                                       "y":  16,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "mountain_rock",
+                                                       "index":  8,
+                                                       "col":  0,
+                                                       "row":  2,
+                                                       "x":  0,
+                                                       "y":  32,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "cave_entrance",
+                                                       "index":  9,
+                                                       "col":  1,
+                                                       "row":  2,
+                                                       "x":  16,
+                                                       "y":  32,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "castle_wall",
+                                                       "index":  10,
+                                                       "col":  2,
+                                                       "row":  2,
+                                                       "x":  32,
+                                                       "y":  32,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "bush_cuttable",
+                                                       "index":  11,
+                                                       "col":  3,
+                                                       "row":  2,
+                                                       "x":  48,
+                                                       "y":  32,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "wooden_door",
+                                                       "index":  12,
+                                                       "col":  0,
+                                                       "row":  3,
+                                                       "x":  0,
+                                                       "y":  48,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "signpost",
+                                                       "index":  13,
+                                                       "col":  1,
+                                                       "row":  3,
+                                                       "x":  16,
+                                                       "y":  48,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "chest_closed",
+                                                       "index":  14,
+                                                       "col":  2,
+                                                       "row":  3,
+                                                       "x":  32,
+                                                       "y":  48,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   },
+                                                   {
+                                                       "name":  "chest_open",
+                                                       "index":  15,
+                                                       "col":  3,
+                                                       "row":  3,
+                                                       "x":  48,
+                                                       "y":  48,
+                                                       "w":  16,
+                                                       "h":  16
+                                                   }
+                                               ]
+                                 },
+                   "dungeon":  {
+                                   "file":  "assets/tilesets/dungeon.png",
+                                   "columns":  4,
+                                   "tiles":  [
+                                                 {
+                                                     "name":  "floor_stone",
+                                                     "index":  0,
+                                                     "col":  0,
+                                                     "row":  0,
+                                                     "x":  0,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "floor_cracked",
+                                                     "index":  1,
+                                                     "col":  1,
+                                                     "row":  0,
+                                                     "x":  16,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "wall_brick",
+                                                     "index":  2,
+                                                     "col":  2,
+                                                     "row":  0,
+                                                     "x":  32,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "wall_torch_1",
+                                                     "index":  3,
+                                                     "col":  3,
+                                                     "row":  0,
+                                                     "x":  48,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "wall_torch_2",
+                                                     "index":  4,
+                                                     "col":  0,
+                                                     "row":  1,
+                                                     "x":  0,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "iron_gate",
+                                                     "index":  5,
+                                                     "col":  1,
+                                                     "row":  1,
+                                                     "x":  16,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "boss_door",
+                                                     "index":  6,
+                                                     "col":  2,
+                                                     "row":  1,
+                                                     "x":  32,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "stairs_down",
+                                                     "index":  7,
+                                                     "col":  3,
+                                                     "row":  1,
+                                                     "x":  48,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "pressure_plate",
+                                                     "index":  8,
+                                                     "col":  0,
+                                                     "row":  2,
+                                                     "x":  0,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "spike_trap",
+                                                     "index":  9,
+                                                     "col":  1,
+                                                     "row":  2,
+                                                     "x":  16,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "statue_pillar",
+                                                     "index":  10,
+                                                     "col":  2,
+                                                     "row":  2,
+                                                     "x":  32,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "pit_chasm",
+                                                     "index":  11,
+                                                     "col":  3,
+                                                     "row":  2,
+                                                     "x":  48,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 }
+                                             ]
+                               },
+                   "hero":  {
+                                "file":  "assets/sprites/hero.png",
+                                "columns":  4,
+                                "tiles":  [
+                                              {
+                                                  "name":  "down_1",
+                                                  "index":  0,
+                                                  "col":  0,
+                                                  "row":  0,
+                                                  "x":  0,
+                                                  "y":  0,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "down_2",
+                                                  "index":  1,
+                                                  "col":  1,
+                                                  "row":  0,
+                                                  "x":  16,
+                                                  "y":  0,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "up_1",
+                                                  "index":  2,
+                                                  "col":  2,
+                                                  "row":  0,
+                                                  "x":  32,
+                                                  "y":  0,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "up_2",
+                                                  "index":  3,
+                                                  "col":  3,
+                                                  "row":  0,
+                                                  "x":  48,
+                                                  "y":  0,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "right_1",
+                                                  "index":  4,
+                                                  "col":  0,
+                                                  "row":  1,
+                                                  "x":  0,
+                                                  "y":  16,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "right_2",
+                                                  "index":  5,
+                                                  "col":  1,
+                                                  "row":  1,
+                                                  "x":  16,
+                                                  "y":  16,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "left_1",
+                                                  "index":  6,
+                                                  "col":  2,
+                                                  "row":  1,
+                                                  "x":  32,
+                                                  "y":  16,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "left_2",
+                                                  "index":  7,
+                                                  "col":  3,
+                                                  "row":  1,
+                                                  "x":  48,
+                                                  "y":  16,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "attack_down",
+                                                  "index":  8,
+                                                  "col":  0,
+                                                  "row":  2,
+                                                  "x":  0,
+                                                  "y":  32,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "attack_right",
+                                                  "index":  9,
+                                                  "col":  1,
+                                                  "row":  2,
+                                                  "x":  16,
+                                                  "y":  32,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "attack_left",
+                                                  "index":  10,
+                                                  "col":  2,
+                                                  "row":  2,
+                                                  "x":  32,
+                                                  "y":  32,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "attack_up",
+                                                  "index":  11,
+                                                  "col":  3,
+                                                  "row":  2,
+                                                  "x":  48,
+                                                  "y":  32,
+                                                  "w":  16,
+                                                  "h":  16
+                                              },
+                                              {
+                                                  "name":  "victory",
+                                                  "index":  12,
+                                                  "col":  0,
+                                                  "row":  3,
+                                                  "x":  0,
+                                                  "y":  48,
+                                                  "w":  16,
+                                                  "h":  16
+                                              }
+                                          ]
+                            },
+                   "enemies":  {
+                                   "file":  "assets/sprites/enemies.png",
+                                   "columns":  4,
+                                   "tiles":  [
+                                                 {
+                                                     "name":  "slime_green_1",
+                                                     "index":  0,
+                                                     "col":  0,
+                                                     "row":  0,
+                                                     "x":  0,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "slime_green_2",
+                                                     "index":  1,
+                                                     "col":  1,
+                                                     "row":  0,
+                                                     "x":  16,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "skeleton_1",
+                                                     "index":  2,
+                                                     "col":  2,
+                                                     "row":  0,
+                                                     "x":  32,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "skeleton_2",
+                                                     "index":  3,
+                                                     "col":  3,
+                                                     "row":  0,
+                                                     "x":  48,
+                                                     "y":  0,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "goblin_1",
+                                                     "index":  4,
+                                                     "col":  0,
+                                                     "row":  1,
+                                                     "x":  0,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "goblin_2",
+                                                     "index":  5,
+                                                     "col":  1,
+                                                     "row":  1,
+                                                     "x":  16,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "bat_1",
+                                                     "index":  6,
+                                                     "col":  2,
+                                                     "row":  1,
+                                                     "x":  32,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "bat_2",
+                                                     "index":  7,
+                                                     "col":  3,
+                                                     "row":  1,
+                                                     "x":  48,
+                                                     "y":  16,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "dark_knight_1",
+                                                     "index":  8,
+                                                     "col":  0,
+                                                     "row":  2,
+                                                     "x":  0,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "dark_knight_2",
+                                                     "index":  9,
+                                                     "col":  1,
+                                                     "row":  2,
+                                                     "x":  16,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "fire_slime_1",
+                                                     "index":  10,
+                                                     "col":  2,
+                                                     "row":  2,
+                                                     "x":  32,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 },
+                                                 {
+                                                     "name":  "fire_slime_2",
+                                                     "index":  11,
+                                                     "col":  3,
+                                                     "row":  2,
+                                                     "x":  48,
+                                                     "y":  32,
+                                                     "w":  16,
+                                                     "h":  16
+                                                 }
+                                             ]
+                               },
+                   "items_ui":  {
+                                    "file":  "assets/sprites/items_ui.png",
+                                    "columns":  4,
+                                    "tiles":  [
+                                                  {
+                                                      "name":  "heart_full",
+                                                      "index":  0,
+                                                      "col":  0,
+                                                      "row":  0,
+                                                      "x":  0,
+                                                      "y":  0,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "heart_half",
+                                                      "index":  1,
+                                                      "col":  1,
+                                                      "row":  0,
+                                                      "x":  16,
+                                                      "y":  0,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "heart_empty",
+                                                      "index":  2,
+                                                      "col":  2,
+                                                      "row":  0,
+                                                      "x":  32,
+                                                      "y":  0,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "gem_emerald",
+                                                      "index":  3,
+                                                      "col":  3,
+                                                      "row":  0,
+                                                      "x":  48,
+                                                      "y":  0,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "gem_gold",
+                                                      "index":  4,
+                                                      "col":  0,
+                                                      "row":  1,
+                                                      "x":  0,
+                                                      "y":  16,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "sword_iron",
+                                                      "index":  5,
+                                                      "col":  1,
+                                                      "row":  1,
+                                                      "x":  16,
+                                                      "y":  16,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "shield_kite",
+                                                      "index":  6,
+                                                      "col":  2,
+                                                      "row":  1,
+                                                      "x":  32,
+                                                      "y":  16,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "potion_red",
+                                                      "index":  7,
+                                                      "col":  3,
+                                                      "row":  1,
+                                                      "x":  48,
+                                                      "y":  16,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "potion_blue",
+                                                      "index":  8,
+                                                      "col":  0,
+                                                      "row":  2,
+                                                      "x":  0,
+                                                      "y":  32,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "key_dungeon",
+                                                      "index":  9,
+                                                      "col":  1,
+                                                      "row":  2,
+                                                      "x":  16,
+                                                      "y":  32,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "bomb",
+                                                      "index":  10,
+                                                      "col":  2,
+                                                      "row":  2,
+                                                      "x":  32,
+                                                      "y":  32,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  },
+                                                  {
+                                                      "name":  "scroll_map",
+                                                      "index":  11,
+                                                      "col":  3,
+                                                      "row":  2,
+                                                      "x":  48,
+                                                      "y":  32,
+                                                      "w":  16,
+                                                      "h":  16
+                                                  }
+                                              ]
+                                }
+               }
+}
