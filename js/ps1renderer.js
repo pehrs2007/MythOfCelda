@@ -1,0 +1,531 @@
+// POTTERY & POLLEN — Authentic PS1 Low-Poly 3D Software Rasterizer & Procedural Plant Mesh Builder
+import { mulberry32 } from './genetics.js';
+
+// 4x4 Bayer Matrix for authentic PS1 ordered dithering
+const BAYER4 = [
+    [ 0,  8,  2, 10],
+    [12,  4, 14,  6],
+    [ 3, 11,  1,  9],
+    [15,  7, 13,  5]
+];
+
+export function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s = Math.max(0, Math.min(100, s)) / 100;
+    l = Math.max(0, Math.min(100, l)) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function vCross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function vDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vNorm(a) {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+function rotY(v, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
+}
+function rotX(v, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
+}
+function rotZ(v, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]];
+}
+
+// =============================================================================
+// PROCEDURAL 3D PLANT + POT MESH GENERATOR
+// =============================================================================
+export function buildPlantGeometry(plant, time = 0) {
+    const dna = plant.dna;
+    const rng = mulberry32(plant.seed);
+    const tris = []; // { v0, v1, v2, col:[r,g,b], emissive:0..1 }
+    const growth = Math.max(0.08, Math.min(1.0, plant.growth ?? 1.0));
+    const chroma = dna.chromaticShift > 0 ? (time * 45 * dna.chromaticShift) : 0;
+
+    const addTri = (v0, v1, v2, col, emissive = 0) => {
+        tris.push({ v0, v1, v2, col, emissive });
+    };
+    const addQuad = (a, b, c, d, col, emissive = 0) => {
+        addTri(a, b, c, col, emissive);
+        addTri(a, c, d, col, emissive);
+    };
+
+    // -------------------------------------------------------------------------
+    // 1. PROCEDURAL LOW-POLY POT (Revolved lathe)
+    // -------------------------------------------------------------------------
+    const potBob = dna.potShape === 'floating_stone' ? Math.sin(time * 2.2) * 0.12 : 0;
+    const potSides = dna.potShape === 'hex_crystal' ? 6 : (dna.potShape === 'floating_stone' ? 5 : 8);
+    const potSat = dna.gen < 2 ? 48 : (dna.gen < 5 ? 60 : 72);
+    const potLight = dna.potShape === 'floating_stone' ? 34 : (dna.potShape === 'hex_crystal' ? 52 : 44);
+    const potCol = hslToRgb(dna.potHue + chroma * 0.25, potSat, potLight);
+    const rimCol = hslToRgb(dna.potRimHue + chroma * 0.4, potSat + 10, potLight + 10);
+    const soilCol = dna.gen >= 8 ? hslToRgb((dna.potHue + 180) % 360, 45, 22) : [62, 43, 30];
+    const potEmissive = dna.potShape === 'hex_crystal' ? 0.35 : (dna.potShape === 'floating_stone' ? 0.2 : 0);
+
+    // Profile: [y, radius]
+    const profiles = {
+        terracotta:     [[-1.0, 0.56], [-0.22, 0.78], [-0.18, 0.86], [0.0, 0.86], [0.0, 0.74]],
+        bowl:           [[-0.85, 0.48], [-0.45, 0.88], [-0.1, 0.84], [0.0, 0.76]],
+        tall_vase:      [[-1.15, 0.48], [-0.65, 0.76], [-0.25, 0.56], [0.0, 0.74], [0.0, 0.64]],
+        chalice:        [[-1.1, 0.55], [-0.88, 0.24], [-0.55, 0.28], [-0.15, 0.84], [0.0, 0.88]],
+        hex_crystal:    [[-1.05, 0.30], [-0.55, 0.88], [-0.12, 0.80], [0.0, 0.72]],
+        floating_stone: [[-0.95, 0.15], [-0.55, 0.82], [-0.15, 0.88], [0.0, 0.76]]
+    };
+    const prof = profiles[dna.potShape] || profiles.terracotta;
+
+    for (let r = 0; r < prof.length - 1; r++) {
+        const [y0, rad0] = prof[r];
+        const [y1, rad1] = prof[r + 1];
+        const isRim = r >= prof.length - 2;
+        for (let i = 0; i < potSides; i++) {
+            const a0 = (i / potSides) * Math.PI * 2;
+            const a1 = ((i + 1) / potSides) * Math.PI * 2;
+            const p00 = [Math.cos(a0) * rad0, y0 + potBob, Math.sin(a0) * rad0];
+            const p10 = [Math.cos(a1) * rad0, y0 + potBob, Math.sin(a1) * rad0];
+            const p11 = [Math.cos(a1) * rad1, y1 + potBob, Math.sin(a1) * rad1];
+            const p01 = [Math.cos(a0) * rad1, y1 + potBob, Math.sin(a0) * rad1];
+            addQuad(p00, p10, p11, p01, isRim ? rimCol : potCol, potEmissive);
+        }
+    }
+    // Soil cap at top of pot
+    const topRad = prof[prof.length - 1][1];
+    const soilCenter = [0, -0.02 + potBob, 0];
+    for (let i = 0; i < potSides; i++) {
+        const a0 = (i / potSides) * Math.PI * 2;
+        const a1 = ((i + 1) / potSides) * Math.PI * 2;
+        addTri(
+            soilCenter,
+            [Math.cos(a1) * topRad, -0.02 + potBob, Math.sin(a1) * topRad],
+            [Math.cos(a0) * topRad, -0.02 + potBob, Math.sin(a0) * topRad],
+            soilCol, 0
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. HELPERS FOR LEAVES & BLOOMS
+    // -------------------------------------------------------------------------
+    const leafColMain = hslToRgb(dna.leafHue + chroma, dna.leafSat, dna.leafLight);
+    const leafColTip  = hslToRgb(
+        dna.leafHue + chroma + dna.variegation * 75,
+        Math.min(98, dna.leafSat + dna.variegation * 22),
+        Math.min(82, dna.leafLight + dna.variegation * 24)
+    );
+    const stemCol = hslToRgb(
+        dna.gen < 3 ? (dna.leafHue - 18) : (dna.leafHue + 20 + chroma * 0.5),
+        Math.max(25, dna.leafSat - 14),
+        Math.max(24, dna.leafLight - 10)
+    );
+    const bloomCol = hslToRgb(dna.bloomHue + chroma * 1.3, dna.gen < 2 ? 68 : 88, dna.gen < 2 ? 66 : 62);
+    const bloomCoreCol = hslToRgb((dna.bloomHue + 45 + chroma) % 360, 92, 76);
+
+    const pulse = 1.0 + Math.sin(time * 2.8) * dna.breathPulse;
+    const swayX = Math.sin(time * dna.swaySpeed) * dna.swayAmp;
+    const swayZ = Math.cos(time * dna.swaySpeed * 0.8) * dna.swayAmp * 0.7;
+
+    const addLeaf = (origin, yaw, pitch, scale) => {
+        const s = scale * dna.leafSize * growth * pulse;
+        if (s < 0.04) return;
+        const xf = (v) => vAdd(origin, rotY(rotX(v, pitch), yaw));
+        const lt = dna.leafType;
+        const em = dna.bloomGlow * 0.35;
+
+        if (lt === 'round' || lt === 'succulent') {
+            const w = lt === 'succulent' ? s * 0.58 : s * 0.45;
+            const h = lt === 'succulent' ? s * 0.18 : 0.03;
+            const p0 = xf([0, 0, 0]);
+            const p1 = xf([-w, h, s * 0.45]);
+            const p2 = xf([0, h * 0.5, s]);
+            const p3 = xf([w, h, s * 0.45]);
+            addTri(p0, p1, p2, leafColMain, em);
+            addTri(p0, p2, p3, leafColTip, em);
+        } else if (lt === 'pointed' || lt === 'needle' || lt === 'ribbon') {
+            const w = lt === 'needle' ? s * 0.14 : (lt === 'ribbon' ? s * 0.22 : s * 0.34);
+            const len = lt === 'ribbon' ? s * 1.45 : s * 1.15;
+            const drop = lt === 'ribbon' ? -s * 0.35 : s * 0.08;
+            const p0 = xf([0, 0, 0]);
+            const p1 = xf([-w, 0.04, len * 0.4]);
+            const p2 = xf([0, drop, len]);
+            const p3 = xf([w, 0.04, len * 0.4]);
+            addQuad(p0, p1, p2, p3, leafColMain, em);
+        } else if (lt === 'fern') {
+            for (let f = 0; f < 3; f++) {
+                const z0 = f * s * 0.38;
+                const w = s * (0.45 - f * 0.1);
+                addTri(xf([0, 0, z0]), xf([-w, 0.02, z0 + s * 0.22]), xf([0, -0.04, z0 + s * 0.42]), leafColMain, em);
+                addTri(xf([0, 0, z0]), xf([0, -0.04, z0 + s * 0.42]), xf([w, 0.02, z0 + s * 0.22]), leafColTip, em);
+            }
+        } else if (lt === 'heart') {
+            const w = s * 0.52;
+            addTri(xf([0, 0, 0]), xf([-w, 0.05, s * 0.3]), xf([-w * 0.45, 0.04, s * 0.85]), leafColMain, em);
+            addTri(xf([0, 0, 0]), xf([w * 0.45, 0.04, s * 0.85]), xf([w, 0.05, s * 0.3]), leafColTip, em);
+            addTri(xf([0, 0, 0]), xf([-w * 0.45, 0.04, s * 0.85]), xf([w * 0.45, 0.04, s * 0.85]), leafColMain, em);
+        } else if (lt === 'crystal') {
+            const w = s * 0.28;
+            const tip = xf([0, 0.06, s * 1.25]);
+            const b1 = xf([-w, 0, s * 0.3]);
+            const b2 = xf([w, 0, s * 0.3]);
+            const b3 = xf([0, w, s * 0.3]);
+            addTri(xf([0, 0, 0]), b1, tip, leafColMain, 0.45);
+            addTri(xf([0, 0, 0]), tip, b2, leafColTip, 0.55);
+            addTri(b1, b3, tip, leafColTip, 0.65);
+        }
+    };
+
+    const addBloom = (center, scale = 1.0) => {
+        if (dna.bloomType === 'none') return;
+        const s = dna.bloomSize * scale * growth * pulse;
+        if (s < 0.05) return;
+        const em = Math.max(dna.bloomGlow, dna.bloomType === 'lantern' || dna.bloomType === 'halo_orb' ? 0.75 : 0.15);
+        const pc = Math.max(3, Math.min(10, dna.petalCount));
+
+        if (dna.bloomType === 'bud') {
+            for (let i = 0; i < 4; i++) {
+                const a0 = (i / 4) * Math.PI * 2;
+                const a1 = ((i + 1) / 4) * Math.PI * 2;
+                const b0 = vAdd(center, [Math.cos(a0) * s * 0.4, 0, Math.sin(a0) * s * 0.4]);
+                const b1 = vAdd(center, [Math.cos(a1) * s * 0.4, 0, Math.sin(a1) * s * 0.4]);
+                const top = vAdd(center, [0, s * 0.75, 0]);
+                addTri(b0, b1, top, bloomCol, em);
+            }
+        } else if (dna.bloomType === 'daisy' || dna.bloomType === 'lotus' || dna.bloomType === 'tulip') {
+            const lift = dna.bloomType === 'tulip' ? s * 0.85 : (dna.bloomType === 'lotus' ? s * 0.45 : s * 0.15);
+            for (let i = 0; i < pc; i++) {
+                const a = (i / pc) * Math.PI * 2 + time * 0.15 * dna.chromaticShift;
+                const aL = a - 0.28, aR = a + 0.28;
+                const p0 = center;
+                const p1 = vAdd(center, [Math.cos(aL) * s * 0.55, lift * 0.4, Math.sin(aL) * s * 0.55]);
+                const p2 = vAdd(center, [Math.cos(a) * s * 1.05, lift, Math.sin(a) * s * 1.05]);
+                const p3 = vAdd(center, [Math.cos(aR) * s * 0.55, lift * 0.4, Math.sin(aR) * s * 0.55]);
+                addQuad(p0, p1, p2, p3, i % 2 === 0 ? bloomCol : bloomCoreCol, em);
+            }
+        } else if (dna.bloomType === 'mushroom') {
+            const segs = 6;
+            const capTop = vAdd(center, [0, s * 0.85, 0]);
+            for (let i = 0; i < segs; i++) {
+                const a0 = (i / segs) * Math.PI * 2;
+                const a1 = ((i + 1) / segs) * Math.PI * 2;
+                const r = s * 1.05;
+                const p0 = vAdd(center, [Math.cos(a0) * r, s * 0.1, Math.sin(a0) * r]);
+                const p1 = vAdd(center, [Math.cos(a1) * r, s * 0.1, Math.sin(a1) * r]);
+                addTri(p0, p1, capTop, i % 2 === 0 ? bloomCol : bloomCoreCol, em);
+                addTri(center, p1, p0, [235, 226, 200], 0.1);
+            }
+        } else if (dna.bloomType === 'lantern' || dna.bloomType === 'halo_orb') {
+            const segs = 5;
+            const top = vAdd(center, [0, s * 0.9, 0]);
+            const bot = vAdd(center, [0, -s * 0.5, 0]);
+            for (let i = 0; i < segs; i++) {
+                const a0 = (i / segs) * Math.PI * 2 + time * 0.6;
+                const a1 = ((i + 1) / segs) * Math.PI * 2 + time * 0.6;
+                const p0 = vAdd(center, [Math.cos(a0) * s * 0.65, s * 0.2, Math.sin(a0) * s * 0.65]);
+                const p1 = vAdd(center, [Math.cos(a1) * s * 0.65, s * 0.2, Math.sin(a1) * s * 0.65]);
+                addTri(p0, p1, top, bloomCoreCol, 0.85);
+                addTri(p1, p0, bot, bloomCol, 0.75);
+            }
+            if (dna.bloomType === 'halo_orb') {
+                // Floating golden/glowing halo ring around orb!
+                const r = s * 1.25;
+                for (let i = 0; i < 8; i++) {
+                    const a0 = (i / 8) * Math.PI * 2 + time * 1.4;
+                    const a1 = ((i + 1) / 8) * Math.PI * 2 + time * 1.4;
+                    const q0 = vAdd(center, [Math.cos(a0) * r, s * 0.2, Math.sin(a0) * r]);
+                    const q1 = vAdd(center, [Math.cos(a1) * r, s * 0.2, Math.sin(a1) * r]);
+                    const q2 = vAdd(center, [Math.cos(a1) * (r * 0.82), s * 0.26, Math.sin(a1) * (r * 0.82)]);
+                    addTri(q0, q1, q2, [255, 235, 130], 0.95);
+                }
+            }
+        } else if (dna.bloomType === 'eye') {
+            // Iconic weird cozy blinking botanical eyeball!
+            const blink = (Math.sin(time * 2.1 + center[0] * 3) > 0.94) ? 0.15 : 1.0;
+            const r = s * 0.78;
+            const white = [245, 240, 230];
+            const iris = bloomCol;
+            const pupil = [22, 16, 28];
+            // Outer petals framing the eye
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2;
+                addTri(
+                    vAdd(center, [Math.cos(a - 0.3) * r * 0.7, Math.sin(a - 0.3) * r * 0.7 * blink, -0.02]),
+                    vAdd(center, [Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35 * blink, -0.04]),
+                    vAdd(center, [Math.cos(a + 0.3) * r * 0.7, Math.sin(a + 0.3) * r * 0.7 * blink, -0.02]),
+                    bloomCoreCol, em
+                );
+            }
+            // Sclera, Iris, Pupil facing front & back so it's visible from all angles
+            for (const zSign of [1, -1]) {
+                const z0 = zSign * 0.05, z1 = zSign * 0.09, z2 = zSign * 0.12;
+                for (let i = 0; i < 6; i++) {
+                    const a0 = (i / 6) * Math.PI * 2, a1 = ((i + 1) / 6) * Math.PI * 2;
+                    addTri(vAdd(center, [0, 0, z0]),
+                        vAdd(center, [Math.cos(a0) * r, Math.sin(a0) * r * blink, z0]),
+                        vAdd(center, [Math.cos(a1) * r, Math.sin(a1) * r * blink, z0]), white, 0.5);
+                    addTri(vAdd(center, [0, 0, z1]),
+                        vAdd(center, [Math.cos(a0) * r * 0.55, Math.sin(a0) * r * 0.55 * blink, z1]),
+                        vAdd(center, [Math.cos(a1) * r * 0.55, Math.sin(a1) * r * 0.55 * blink, z1]), iris, 0.7);
+                    addTri(vAdd(center, [0, 0, z2]),
+                        vAdd(center, [Math.cos(a0) * r * 0.25, Math.sin(a0) * r * 0.25 * blink, z2]),
+                        vAdd(center, [Math.cos(a1) * r * 0.25, Math.sin(a1) * r * 0.25 * blink, z2]), pupil, 0.0);
+                }
+            }
+        } else if (dna.bloomType === 'crystal_star') {
+            for (let i = 0; i < pc; i++) {
+                const a = (i / pc) * Math.PI * 2;
+                const dir = [Math.cos(a), Math.sin(i * 1.7) * 0.65, Math.sin(a)];
+                const tip = vAdd(center, vScale(dir, s * 1.25));
+                const side1 = vAdd(center, [-dir[2] * s * 0.25, s * 0.25, dir[0] * s * 0.25]);
+                const side2 = vAdd(center, [dir[2] * s * 0.25, -s * 0.25, -dir[0] * s * 0.25]);
+                addTri(center, side1, tip, bloomCol, 0.75);
+                addTri(center, tip, side2, bloomCoreCol, 0.85);
+            }
+        }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. RECURSIVE PROCEDURAL 3D BRANCHING STEMS
+    // -------------------------------------------------------------------------
+    const addTube = (p0, p1, r0, r1, col) => {
+        const sides = 4;
+        const dir = vNorm(vSub(p1, p0));
+        const up = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const right = vNorm(vCross(dir, up));
+        const fwd = vNorm(vCross(right, dir));
+
+        for (let i = 0; i < sides; i++) {
+            const a0 = (i / sides) * Math.PI * 2;
+            const a1 = ((i + 1) / sides) * Math.PI * 2;
+            const off0 = vAdd(vScale(right, Math.cos(a0)), vScale(fwd, Math.sin(a0)));
+            const off1 = vAdd(vScale(right, Math.cos(a1)), vScale(fwd, Math.sin(a1)));
+            addQuad(
+                vAdd(p0, vScale(off0, r0)),
+                vAdd(p0, vScale(off1, r0)),
+                vAdd(p1, vScale(off1, r1)),
+                vAdd(p1, vScale(off0, r1)),
+                col, dna.bloomGlow * 0.15
+            );
+        }
+    };
+
+    const growBranch = (origin, dir, len, rad, depth) => {
+        const segs = 2;
+        let cur = origin;
+        let curDir = dir;
+        for (let s = 0; s < segs; s++) {
+            const t = (s + 1) / segs;
+            const bend = [
+                curDir[0] + swayX * (1.2 - depth * 0.2) + (rng() - 0.5) * dna.asymmetry * 0.45,
+                curDir[1] + dna.branchCurvature * 0.35,
+                curDir[2] + swayZ * (1.2 - depth * 0.2) + (rng() - 0.5) * dna.asymmetry * 0.45
+            ];
+            curDir = vNorm(rotY(bend, dna.branchTwist * 0.38));
+            const stepLen = (len / segs) * growth;
+            const next = vAdd(cur, vScale(curDir, stepLen));
+            const r0 = rad * (1 - s * 0.22);
+            const r1 = rad * (1 - t * 0.28);
+            addTube(cur, next, r0, r1, stemCol);
+
+            // Spawn leaves along stems
+            if (rng() < dna.leafDensity) {
+                const lYaw = Math.atan2(curDir[0], curDir[2]) + (rng() - 0.5) * 2.2;
+                addLeaf(next, lYaw, 0.35 + (rng() - 0.5) * 0.5, 0.75 + depth * 0.15);
+            }
+            // High-gen floating gap!
+            cur = dna.floatingGap > 0.04
+                ? vAdd(next, [0, dna.floatingGap * 0.45 * Math.sin(time * 2 + depth), 0])
+                : next;
+        }
+
+        if (depth <= 1) {
+            addBloom(cur, 1.0);
+            addLeaf(cur, rng() * Math.PI * 2, 0.5, 0.85);
+            return;
+        }
+
+        const children = Math.min(4, depth === dna.branchDepth ? dna.symmetry : dna.branchCount);
+        for (let c = 0; c < children; c++) {
+            const ang = (c / children) * Math.PI * 2 + dna.branchTwist * depth + (rng() - 0.5) * dna.asymmetry;
+            const spread = dna.branchSpread * (0.75 + rng() * 0.45);
+            const childDir = vNorm([
+                curDir[0] * 0.45 + Math.cos(ang) * spread,
+                Math.max(-0.35, curDir[1] * 0.7 + 0.45 + dna.branchCurvature * 0.25),
+                curDir[2] * 0.45 + Math.sin(ang) * spread
+            ]);
+            growBranch(cur, childDir, len * 0.68, rad * 0.68, depth - 1);
+        }
+    };
+
+    growBranch([0, -0.02 + potBob, 0], [0, 1, 0], dna.stemHeight, dna.stemThickness, dna.branchDepth);
+
+    // -------------------------------------------------------------------------
+    // 4. ORBITERS & COZY / COSMIC AURAS
+    // -------------------------------------------------------------------------
+    if (dna.orbiter !== 'none' && growth > 0.4) {
+        const count = dna.orbiter === 'halo_rings' ? 12 : (dna.orbiter === 'mini_moons' ? 3 : 7);
+        for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2 + time * (dna.orbiter === 'pollen' ? 0.55 : 1.15);
+            const r = dna.orbiter === 'halo_rings' ? 1.35 : (0.95 + (i % 3) * 0.25);
+            const y = 0.65 + Math.sin(time * 1.8 + i * 1.4) * 0.45 + (dna.orbiter === 'halo_rings' ? Math.sin(a) * 0.35 : 0);
+            const c = [Math.cos(a) * r, y, Math.sin(a) * r];
+            const sz = dna.orbiter === 'mini_moons' ? 0.16 : 0.07;
+            const oCol = dna.orbiter === 'fireflies' ? [255, 245, 130] :
+                         dna.orbiter === 'pollen' ? [255, 232, 160] :
+                         dna.orbiter === 'mini_moons' ? hslToRgb((dna.bloomHue + i * 80 + chroma) % 360, 75, 76) :
+                         hslToRgb((dna.bloomHue + 120 + chroma) % 360, 90, 72);
+            // Tiny low-poly diamond orbiter
+            addTri(vAdd(c, [0, sz, 0]), vAdd(c, [-sz, 0, 0]), vAdd(c, [sz, 0, 0]), oCol, 0.95);
+            addTri(vAdd(c, [0, -sz, 0]), vAdd(c, [sz, 0, 0]), vAdd(c, [-sz, 0, 0]), oCol, 0.85);
+        }
+    }
+
+    return tris;
+}
+
+// =============================================================================
+// PS1 3D SOFTWARE RASTERIZER (Vertex Snapping + 15-bit Bayer Dither)
+// =============================================================================
+export class PS1Renderer {
+    constructor(canvas, enableDither = true) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+        this.enableDither = enableDither;
+        this.lightDir = vNorm([0.55, 0.78, 0.45]);
+    }
+
+    render(plant, rotAngleY, tiltX, time, options = {}) {
+        const ctx = this.ctx;
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        const isThumb = !!options.isThumb;
+
+        // 1. Cozy PS1 Sunlit Greenhouse Backdrop
+        if (isThumb) {
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#2a332b');
+            bg.addColorStop(1, '#1d1b18');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+        } else {
+            // Warm sunlit window + wooden sill
+            const sky = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+            const isCosmic = plant.gen >= 8;
+            sky.addColorStop(0, isCosmic ? '#22183b' : '#5f7d6e');
+            sky.addColorStop(0.55, isCosmic ? '#3b2454' : '#9ab596');
+            sky.addColorStop(1, isCosmic ? '#523461' : '#d6cfa8');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, H);
+
+            // Subtle greenhouse window mullions
+            ctx.fillStyle = isCosmic ? 'rgba(20,14,35,0.45)' : 'rgba(62,48,36,0.28)';
+            ctx.fillRect(Math.floor(W * 0.5) - 3, 0, 6, Math.floor(H * 0.70));
+            ctx.fillRect(0, Math.floor(H * 0.34), W, 5);
+
+            // Cozy warm wooden tabletop
+            const wood = ctx.createLinearGradient(0, H * 0.68, 0, H);
+            wood.addColorStop(0, '#785032');
+            wood.addColorStop(0.18, '#5e3c24');
+            wood.addColorStop(1, '#362113');
+            ctx.fillStyle = wood;
+            ctx.fillRect(0, Math.floor(H * 0.68), W, H);
+
+            // Soft pot shadow on table
+            ctx.fillStyle = 'rgba(20, 12, 8, 0.38)';
+            ctx.beginPath();
+            ctx.ellipse(W / 2, H * 0.77, W * 0.16, H * 0.045, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 2. Build & Project 3D Triangles with PS1 Integer Vertex Snapping
+        const tris = buildPlantGeometry(plant, time);
+        const camDist = isThumb ? 4.8 : 4.6;
+        const fov = isThumb ? (W * 1.15) : (H * 1.28);
+        const cx = W * 0.5;
+        const cy = isThumb ? H * 0.62 : H * 0.60;
+
+        const projected = [];
+        for (let i = 0; i < tris.length; i++) {
+            const tr = tris[i];
+            const transform = (v) => {
+                let p = rotY(v, rotAngleY);
+                p = rotX(p, tiltX);
+                return [p[0], p[1] - 0.25, p[2] + camDist];
+            };
+            const p0 = transform(tr.v0);
+            const p1 = transform(tr.v1);
+            const p2 = transform(tr.v2);
+            if (p0[2] <= 0.3 || p1[2] <= 0.3 || p2[2] <= 0.3) continue;
+
+            // Face normal for flat PS1 shading
+            const e1 = vSub(p1, p0);
+            const e2 = vSub(p2, p0);
+            const n = vNorm(vCross(e1, e2));
+            const ndl = Math.abs(vDot(n, this.lightDir));
+            const shade = Math.min(1.18, 0.42 + ndl * 0.65 + tr.emissive * 0.55);
+
+            // PS1 Authentic Integer Vertex Snapping!
+            const snap = isThumb ? 1 : 1;
+            const s0x = Math.round((cx + (p0[0] / p0[2]) * fov) / snap) * snap;
+            const s0y = Math.round((cy - (p0[1] / p0[2]) * fov) / snap) * snap;
+            const s1x = Math.round((cx + (p1[0] / p1[2]) * fov) / snap) * snap;
+            const s1y = Math.round((cy - (p1[1] / p1[2]) * fov) / snap) * snap;
+            const s2x = Math.round((cx + (p2[0] / p2[2]) * fov) / snap) * snap;
+            const s2y = Math.round((cy - (p2[1] / p2[2]) * fov) / snap) * snap;
+
+            const depth = (p0[2] + p1[2] + p2[2]) / 3;
+            const r = Math.min(255, Math.round(tr.col[0] * shade));
+            const g = Math.min(255, Math.round(tr.col[1] * shade));
+            const b = Math.min(255, Math.round(tr.col[2] * shade));
+
+            projected.push({ s0x, s0y, s1x, s1y, s2x, s2y, depth, fill: `rgb(${r},${g},${b})` });
+        }
+
+        // Painter's algorithm (back to front)
+        projected.sort((a, b) => b.depth - a.depth);
+
+        for (let i = 0; i < projected.length; i++) {
+            const p = projected[i];
+            ctx.fillStyle = p.fill;
+            ctx.beginPath();
+            ctx.moveTo(p.s0x, p.s0y);
+            ctx.lineTo(p.s1x, p.s1y);
+            ctx.lineTo(p.s2x, p.s2y);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 3. PS1 15-bit Color Quantization + 4x4 Bayer Ordered Dithering!
+        if (this.enableDither && !isThumb) {
+            const img = ctx.getImageData(0, 0, W, H);
+            const d = img.data;
+            for (let y = 0; y < H; y++) {
+                const row = BAYER4[y & 3];
+                for (let x = 0; x < W; x++) {
+                    const idx = (y * W + x) * 4;
+                    const bias = (row[x & 3] - 7.5) * 1.4;
+                    // Quantize to 5-bit per channel (steps of 8, authentic PS1 15-bit color)
+                    d[idx]     = Math.max(0, Math.min(255, ((d[idx]     + bias) & 0xF8)));
+                    d[idx + 1] = Math.max(0, Math.min(255, ((d[idx + 1] + bias) & 0xF8)));
+                    d[idx + 2] = Math.max(0, Math.min(255, ((d[idx + 2] + bias) & 0xF8)));
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+        }
+    }
+}

@@ -3,143 +3,105 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#232238" />
+    <meta name="theme-color" content="#24201c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Myth of Celda — Retro Action RPG</title>
+    <title>Pottery & Pollen — PS1 Cozy Plant Breeder</title>
     <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-    <div id="handheld">
-        <!-- Top Bezel -->
-        <div class="bezel">
-            <div class="bezel-header">
-                <div class="power-led"><span class="led-dot"></span>POWER</div>
-                <div class="brand-title">MYTH OF CELDA</div>
-                <button id="btn-mute" class="mini-icon-btn" title="Toggle Sound">🔊</button>
+    <div id="app">
+        <!-- Cozy PS1 Top Bar -->
+        <header class="topbar">
+            <div class="title-block">
+                <span class="title-main">POTTERY &amp; POLLEN</span>
+                <span class="title-sub" id="stat-summary">Max Gen 0 • 3 Potted</span>
             </div>
-
-            <!-- Game Screen Viewport -->
-            <div class="screen-wrap">
-                <canvas id="game-canvas" width="256" height="224"></canvas>
-
-                <!-- Top In-Game HUD -->
-                <div id="hud">
-                    <div class="hud-left">
-                        <div id="hud-hearts" class="hud-hearts"></div>
-                        <div class="hud-xp-row">
-                            <span id="hud-lvl">LV 1</span>
-                            <div class="xp-bar"><div id="hud-xp-fill"></div></div>
-                            <span id="hud-sp-badge" class="sp-badge hidden">+SP</span>
-                        </div>
-                    </div>
-                    <div class="hud-right">
-                        <div class="hud-stat" title="Rubies">💎 <span id="hud-rubies">0</span></div>
-                        <div class="hud-stat" title="Potions (SELECT)">🧪 <span id="hud-potions">2</span></div>
-                        <div id="hud-zone" class="hud-zone">Oakhaven</div>
-                    </div>
-                </div>
-
-                <!-- Floating Toast / Loot Notification -->
-                <div id="toast-bar" class="toast-bar hidden"></div>
-
-                <!-- Interact Prompt -->
-                <div id="interact-prompt" class="interact-prompt hidden">Press A</div>
-
-                <!-- Dialogue / NPC Overlay -->
-                <div id="modal-dialogue" class="screen-modal hidden">
-                    <div class="modal-card dialogue-card">
-                        <div class="npc-header">
-                            <span id="dlg-name" class="npc-name">Elder Aldric</span>
-                            <span id="dlg-role" class="npc-role">Village Elder</span>
-                        </div>
-                        <p id="dlg-text" class="dlg-text"></p>
-                        <div id="dlg-actions" class="dlg-actions"></div>
-                    </div>
-                </div>
-
-                <!-- Shop / Trade Overlay -->
-                <div id="modal-shop" class="screen-modal hidden">
-                    <div class="modal-card">
-                        <div class="modal-top">
-                            <span id="shop-title">Merchant</span>
-                            <span class="shop-rubies">💎 <span id="shop-ruby-count">0</span></span>
-                            <button class="close-x" data-close="modal-shop">✕</button>
-                        </div>
-                        <div class="tab-bar">
-                            <button class="tab-btn active" data-shoptab="buy">Buy</button>
-                            <button class="tab-btn" data-shoptab="sell">Sell Gear</button>
-                        </div>
-                        <div id="shop-content" class="modal-scroll"></div>
-                    </div>
-                </div>
-
-                <!-- Borderlands-Style Loot Card Popup -->
-                <div id="modal-loot" class="screen-modal hidden">
-                    <div id="loot-card-box" class="modal-card loot-card"></div>
-                </div>
-
-                <!-- START Menu (Gear / Skills / Quests / Map) -->
-                <div id="modal-menu" class="screen-modal hidden">
-                    <div class="modal-card menu-card">
-                        <div class="modal-top">
-                            <span>ADVENTURER MENU</span>
-                            <button class="close-x" data-close="modal-menu">✕</button>
-                        </div>
-                        <div class="tab-bar">
-                            <button class="tab-btn active" data-menutab="gear">Gear</button>
-                            <button class="tab-btn" data-menutab="skills">Skills</button>
-                            <button class="tab-btn" data-menutab="quests">Quests</button>
-                            <button class="tab-btn" data-menutab="map">Map</button>
-                        </div>
-                        <div id="menu-content" class="modal-scroll"></div>
-                    </div>
-                </div>
+            <div class="topbar-btns">
+                <button id="btn-crt" class="icon-btn active" title="Toggle PS1 Dither & Scanlines">CRT</button>
+                <button id="btn-mute" class="icon-btn" title="Toggle Cozy Audio">🔊</button>
             </div>
-        </div>
+        </header>
 
-        <!-- Game Boy Style Tactile Controls -->
-        <div class="controls-deck">
-            <div class="controls-main">
-                <!-- Cross D-Pad -->
-                <div class="dpad" id="dpad" aria-label="Directional Pad">
-                    <div class="dpad-btn dpad-up" data-dir="up">▲</div>
-                    <div class="dpad-btn dpad-right" data-dir="right">▶</div>
-                    <div class="dpad-btn dpad-down" data-dir="down">▼</div>
-                    <div class="dpad-btn dpad-left" data-dir="left">◀</div>
-                    <div class="dpad-center"></div>
+        <!-- Main PS1 3D Viewport (320x240 upscaled pixelated) -->
+        <section class="stage-wrap" id="stage-wrap">
+            <canvas id="ps1-canvas" width="320" height="240"></canvas>
+            <div id="scanlines" class="scanlines"></div>
+
+            <!-- Selected Plant Overlay Info -->
+            <div class="plant-hud">
+                <div class="plant-hud-left">
+                    <div id="plant-name" class="plant-name">Common Basil</div>
+                    <div id="plant-latin" class="plant-latin">Flora herbacea</div>
                 </div>
-
-                <!-- A / B Action Buttons -->
-                <div class="ab-cluster">
-                    <div class="ab-col ab-b-col">
-                        <button id="btn-b" class="gb-round-btn btn-b" aria-label="B Special">B</button>
-                        <span class="btn-sub">MAGIC</span>
-                    </div>
-                    <div class="ab-col ab-a-col">
-                        <button id="btn-a" class="gb-round-btn btn-a" aria-label="A Attack">A</button>
-                        <span class="btn-sub">ACT/ATK</span>
-                    </div>
+                <div class="plant-hud-right">
+                    <span id="plant-gen-badge" class="badge">GEN 0</span>
+                    <span id="plant-tier-badge" class="badge tier-badge">Mundane</span>
                 </div>
             </div>
 
-            <!-- SELECT / START Pill Buttons -->
-            <div class="meta-buttons">
-                <div class="pill-wrap">
-                    <button id="btn-select" class="gb-pill-btn">SELECT</button>
-                    <span class="pill-hint">POTION</span>
-                </div>
-                <div class="pill-wrap">
-                    <button id="btn-start" class="gb-pill-btn">START</button>
-                    <span class="pill-hint">MENU</span>
-                </div>
-            </div>
+            <div class="drag-hint" id="drag-hint">↔ Drag to spin pot</div>
+            <div id="toast" class="toast hidden"></div>
+        </section>
 
-            <div class="desktop-hint">
-                Keyboard: WASD/Arrows • Space/J = A • K/Shift = B • Q = Potion • Enter/I = Menu
+        <!-- Cozy Action Strip for Selected Plant -->
+        <section class="action-strip">
+            <button id="btn-water" class="cozy-btn water">💧 Water</button>
+            <button id="btn-set-a" class="cozy-btn parent-a">🌱 Parent A</button>
+            <button id="btn-set-b" class="cozy-btn parent-b">🌺 Parent B</button>
+            <button id="btn-dna" class="cozy-btn">🧬 DNA</button>
+            <button id="btn-compost" class="cozy-btn danger" title="Compost Plant">🗑️</button>
+        </section>
+
+        <!-- Crossing Table -->
+        <section class="cross-bar">
+            <div class="parent-slot" id="slot-a">
+                <span class="slot-tag a">A</span>
+                <span id="slot-a-name" class="slot-name">Pick Parent A</span>
             </div>
+            <span class="cross-x">×</span>
+            <div class="parent-slot" id="slot-b">
+                <span class="slot-tag b">B</span>
+                <span id="slot-b-name" class="slot-name">Pick Parent B</span>
+            </div>
+            <button id="btn-cross" class="cross-go-btn" disabled>✨ CROSS</button>
+        </section>
+
+        <!-- Greenhouse Shelf (12 Pots) -->
+        <section class="shelf-section">
+            <div class="shelf-header">
+                <span>GREENHOUSE SHELF (<span id="shelf-count">3</span>/12)</span>
+                <label class="chaos-toggle" title="Increases mutation chance & weirdness!">
+                    <input type="checkbox" id="chk-chaos" />
+                    <span>🧪 Chaos Dew</span>
+                </label>
+            </div>
+            <div id="shelf-grid" class="shelf-grid"></div>
+        </section>
+    </div>
+
+    <!-- Seedling Picker Modal (Choose 1 of 3 Crossed Offspring!) -->
+    <div id="modal-seedlings" class="modal hidden">
+        <div class="modal-card">
+            <div class="modal-head">
+                <span id="seedling-title">✨ 3 New Seedlings Sprouted!</span>
+                <button class="close-btn" id="close-seedlings">✕</button>
+            </div>
+            <p class="modal-sub">Tap a seedling to pot it on your greenhouse shelf:</p>
+            <div id="seedling-choices" class="seedling-choices"></div>
         </div>
     </div>
 
-    <script type="module" src="js/game.js"></script>
+    <!-- 28-Parameter DNA Inspector Modal -->
+    <div id="modal-dna" class="modal hidden">
+        <div class="modal-card dna-card">
+            <div class="modal-head">
+                <span id="dna-title">🧬 Plant Genome</span>
+                <button class="close-btn" id="close-dna">✕</button>
+            </div>
+            <div id="dna-body" class="dna-body"></div>
+        </div>
+    </div>
+
+    <script type="module" src="js/app.js"></script>
 </body>
 </html>
