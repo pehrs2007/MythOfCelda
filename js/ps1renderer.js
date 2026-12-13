@@ -405,7 +405,60 @@ export function buildPlantGeometry(plant, time = 0) {
         }
     };
 
-    growBranch([0, -0.02 + potBob, 0], [0, 1, 0], dna.stemHeight, dna.stemThickness, dna.branchDepth);
+    const sil = dna.silhouette || 'upright';
+    if (sil === 'vine') {
+        // Hanging Vines: rise from soil, arch over pot rim, drape gracefully downward!
+        const strands = Math.max(3, Math.min(7, dna.symmetry + 1));
+        for (let i = 0; i < strands; i++) {
+            const ang = (i / strands) * Math.PI * 2 + dna.branchTwist * 0.4;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            const rOut = 0.88 + (rng() - 0.5) * 0.22;
+            const len = (1.1 + dna.stemHeight * 0.65) * growth;
+            const pts = [
+                [ca * 0.15, -0.02 + potBob, sa * 0.15],
+                [ca * (rOut * 0.65), 0.35 * growth + potBob, sa * (rOut * 0.65)],
+                [ca * rOut, 0.12 * growth + potBob, sa * rOut],
+                [ca * (rOut + 0.08 + swayX * 0.4), -len * 0.35 + potBob, sa * (rOut + 0.08 + swayZ * 0.4)],
+                [ca * (rOut + 0.04 + swayX * 0.9), -len * 0.85 + potBob, sa * (rOut + 0.04 + swayZ * 0.9)]
+            ];
+            for (let s = 0; s < pts.length - 1; s++) {
+                const r0 = dna.stemThickness * 0.65 * (1 - s * 0.12);
+                const r1 = dna.stemThickness * 0.65 * (1 - (s + 1) * 0.12);
+                addTube(pts[s], pts[s + 1], r0, r1, stemCol);
+                if (s >= 1 && rng() < dna.leafDensity) {
+                    addLeaf(pts[s + 1], ang + (rng() - 0.5) * 1.4, -0.35, 0.72);
+                }
+            }
+            addBloom(pts[pts.length - 1], 0.85);
+        }
+        // Small central crown bloom
+        addBloom([0, 0.28 * growth + potBob, 0], 0.75);
+    } else if (sil === 'cactus') {
+        // Chunky Ribbed Cactus Column + Classic Elbow-Bent Arms!
+        const h = (0.95 + dna.stemHeight * 0.6) * growth;
+        const r = Math.max(0.18, dna.stemThickness * 1.45);
+        const base = [0, -0.02 + potBob, 0];
+        const mid  = [swayX * 0.3, h * 0.55 + potBob, swayZ * 0.3];
+        const top  = [swayX * 0.6, h + potBob, swayZ * 0.6];
+        addTube(base, mid, r, r * 0.95, leafColMain);
+        addTube(mid, top, r * 0.95, r * 0.78, leafColTip);
+        addBloom(top, 1.0);
+
+        const arms = Math.max(2, Math.min(4, dna.branchCount));
+        for (let i = 0; i < arms; i++) {
+            const ang = (i / arms) * Math.PI * 2 + dna.branchTwist;
+            const ay = (0.32 + (i % 2) * 0.22) * h + potBob;
+            const p0 = [0, ay, 0];
+            const elbow = [Math.cos(ang) * (r * 2.4), ay + 0.05 * growth, Math.sin(ang) * (r * 2.4)];
+            const tip = [elbow[0] + swayX * 0.5, ay + (0.48 + rng() * 0.3) * h, elbow[2] + swayZ * 0.5];
+            addTube(p0, elbow, r * 0.62, r * 0.55, leafColMain);
+            addTube(elbow, tip, r * 0.55, r * 0.45, leafColTip);
+            addBloom(tip, 0.72);
+            if (rng() < dna.leafDensity) addLeaf(elbow, ang, 0.2, 0.55);
+        }
+    } else {
+        growBranch([0, -0.02 + potBob, 0], [0, 1, 0], dna.stemHeight, dna.stemThickness, dna.branchDepth);
+    }
 
     // -------------------------------------------------------------------------
     // 4. ORBITERS & COZY / COSMIC AURAS
@@ -460,26 +513,35 @@ export class PS1Renderer {
             ctx.fillRect(vx, vy, vw, vh);
         } else {
             const isCosmic = plant.gen >= 8 || plant.dna.chromaticShift > 0.35;
+            // Gentle 90-second PS1 Day -> Sunset -> Twilight Dusk cycle!
+            const dusk = (Math.sin(time * 0.07 - 0.6) + 1) * 0.5; // 0 = bright day, 1 = cozy dusk
             const sky = ctx.createLinearGradient(vx, vy, vx, vy + vh * 0.72);
             if (isShop) {
-                // Warm lantern-lit PS1 apothecary shop interior
                 sky.addColorStop(0, '#3a2b22');
                 sky.addColorStop(0.6, '#573d2c');
                 sky.addColorStop(1, '#78553a');
+            } else if (isCosmic) {
+                sky.addColorStop(0, '#22183b');
+                sky.addColorStop(0.55, '#3b2454');
+                sky.addColorStop(1, '#523461');
             } else {
-                sky.addColorStop(0, isCosmic ? '#22183b' : '#577365');
-                sky.addColorStop(0.55, isCosmic ? '#3b2454' : '#8ea88a');
-                sky.addColorStop(1, isCosmic ? '#523461' : '#cfc69e');
+                const lerpCol = (c1, c2, t) => {
+                    const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+                    const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+                    const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+                    return `rgb(${r},${g},${b})`;
+                };
+                sky.addColorStop(0, lerpCol([88, 122, 108], [34, 32, 62], dusk));
+                sky.addColorStop(0.55, lerpCol([148, 174, 142], [74, 52, 86], dusk));
+                sky.addColorStop(1, lerpCol([216, 204, 158], [148, 92, 94], dusk));
             }
             ctx.fillStyle = sky;
             ctx.fillRect(vx, vy, vw, vh);
 
             if (isShop) {
-                // Apothecary wooden shelves in background
                 ctx.fillStyle = '#291c14';
                 ctx.fillRect(vx, vy + Math.floor(vh * 0.25), vw, 4);
                 ctx.fillRect(vx, vy + Math.floor(vh * 0.48), vw, 4);
-                // Little glowing serum bottles on back shelf
                 const bottleCols = ['#78d4a2', '#6ec4e8', '#ff94b2', '#c98aff', '#ffd66b'];
                 for (let i = 0; i < 5; i++) {
                     const bx = vx + 26 + i * 62;
@@ -489,8 +551,37 @@ export class PS1Renderer {
                     ctx.fillRect(bx + 2, vy + Math.floor(vh * 0.25) - 12, 2, 2);
                 }
             } else {
+                // Twinkling pixel stars at dusk / cosmic!
+                if (dusk > 0.55 || isCosmic) {
+                    const alpha = isCosmic ? 0.8 : (dusk - 0.55) * 1.8;
+                    ctx.fillStyle = `rgba(255, 244, 210, ${alpha.toFixed(2)})`;
+                    for (let s = 0; s < 14; s++) {
+                        const sx = vx + ((s * 53 + 17) % vw);
+                        const sy = vy + ((s * 29 + 11) % Math.floor(vh * 0.55));
+                        if (Math.sin(time * 2.5 + s * 1.7) > -0.2) ctx.fillRect(sx, sy, 2, 2);
+                    }
+                }
+                // Warm diagonal sunbeam & drifting dust motes during daytime!
+                if (dusk < 0.65 && !isCosmic) {
+                    const beamA = (0.14 * (1 - dusk / 0.65)).toFixed(3);
+                    ctx.fillStyle = `rgba(255, 242, 195, ${beamA})`;
+                    ctx.beginPath();
+                    ctx.moveTo(vx + vw * 0.12, vy);
+                    ctx.lineTo(vx + vw * 0.46, vy);
+                    ctx.lineTo(vx + vw * 0.78, vy + vh * 0.75);
+                    ctx.lineTo(vx + vw * 0.36, vy + vh * 0.75);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = 'rgba(255, 248, 215, 0.55)';
+                    for (let m = 0; m < 8; m++) {
+                        const mx = vx + ((m * 47 + time * 5 + Math.sin(time + m) * 8) % vw);
+                        const my = vy + ((m * 31 + Math.cos(time * 0.7 + m) * 10 + 18) % Math.floor(vh * 0.64));
+                        ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
+                    }
+                }
                 // Greenhouse window mullions
-                ctx.fillStyle = isCosmic ? 'rgba(18,12,32,0.45)' : 'rgba(56,42,30,0.28)';
+                ctx.fillStyle = isCosmic || dusk > 0.6 ? 'rgba(18,12,32,0.45)' : 'rgba(56,42,30,0.28)';
                 ctx.fillRect(vx + Math.floor(vw * 0.5) - 3, vy, 6, Math.floor(vh * 0.70));
                 ctx.fillRect(vx, vy + Math.floor(vh * 0.36), vw, 5);
             }

@@ -4,6 +4,7 @@ export const LEAF_TYPES = ['round', 'pointed', 'fern', 'succulent', 'heart', 'ne
 export const BLOOM_TYPES = ['none', 'bud', 'daisy', 'tulip', 'lotus', 'mushroom', 'lantern', 'eye', 'crystal_star', 'halo_orb', 'flytrap'];
 export const POT_SHAPES = ['terracotta', 'bowl', 'tall_vase', 'chalice', 'hex_crystal', 'floating_stone'];
 export const ORBITER_TYPES = ['none', 'pollen', 'fireflies', 'spores', 'mini_moons', 'halo_rings'];
+export const SILHOUETTES = ['upright', 'vine', 'cactus'];
 
 // Distinct gameplay archetypes (not just rarities!)
 export const PLANT_TYPES = {
@@ -145,6 +146,7 @@ export function createStarterPlants() {
         dna: {
             gen: 0,
             plantType: 'herb',
+            silhouette: 'upright',
             droughtResist: 0.45,  // 0.1 (thirsty) .. 1.0 (cactus)
             overwaterLimit: 92,   // > this starts root rot!
             branchDepth: 2, branchCount: 2, branchSpread: 0.44, branchTwist: 0.10,
@@ -165,12 +167,12 @@ export function createStarterPlants() {
             plantType: 'herb', droughtResist: 0.42, overwaterLimit: 92
         }),
         mk(1, 2027, 'Honey Clover', 'Flora nectar', {
-            plantType: 'nectar', droughtResist: 0.35, overwaterLimit: 95,
+            plantType: 'nectar', silhouette: 'vine', droughtResist: 0.35, overwaterLimit: 95,
             branchCount: 3, branchSpread: 0.56, leafType: 'heart', leafHue: 132,
             bloomType: 'daisy', bloomHue: 48, bloomSize: 0.34, orbiter: 'pollen'
         }),
         mk(2, 3049, 'Stubby Jade', 'Crassula minima', {
-            plantType: 'succulent', droughtResist: 0.88, overwaterLimit: 78,
+            plantType: 'succulent', silhouette: 'cactus', droughtResist: 0.88, overwaterLimit: 78,
             branchDepth: 1, branchCount: 3, branchSpread: 0.72, branchTwist: 0.18,
             branchCurvature: 0.16, stemThickness: 0.20, stemHeight: 0.68, symmetry: 5,
             leafType: 'succulent', leafSize: 0.54, leafDensity: 0.80, leafHue: 152, leafSat: 36,
@@ -206,6 +208,8 @@ export function crossPlants(pA, pB, serumId = null) {
     };
 
     let plantType = Math.random() < 0.5 ? a.plantType : b.plantType;
+    let silhouette = Math.random() < 0.5 ? (a.silhouette || 'upright') : (b.silhouette || 'upright');
+    if (Math.random() < 0.18) silhouette = pick(SILHOUETTES);
     let leafType = Math.random() < 0.5 ? a.leafType : b.leafType;
     let bloomType = Math.random() < 0.5 ? a.bloomType : b.bloomType;
     let potShape = Math.random() < 0.5 ? a.potShape : b.potShape;
@@ -225,6 +229,7 @@ export function crossPlants(pA, pB, serumId = null) {
     const dna = {
         gen,
         plantType,
+        silhouette,
         droughtResist,
         overwaterLimit,
         branchDepth: Math.round(mixNum(a.branchDepth, b.branchDepth, 1, gen >= 4 ? 4 : 3, 0.3)),
